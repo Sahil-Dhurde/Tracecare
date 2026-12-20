@@ -49,10 +49,15 @@ export const AdminDashboardPage: React.FC = () => {
   }, [auditLogs, auditQuery, roleFilter]);
 
   const handleExportAuditCsv = () => {
+    const safeCsvCell = (val: unknown) => {
+      const s = String(val ?? '');
+      const neutralized = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${neutralized.replace(/"/g, '""')}"`;
+    };
     const header = ['Timestamp', 'Actor', 'Role', 'Patient', 'Module', 'Action', 'Details'];
     const rows = filteredLogs.map((l) =>
       [l.timestamp, l.actor, l.role, l.patientName, l.module, l.action, l.details]
-        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .map(safeCsvCell)
         .join(',')
     );
     const csv = [header.join(','), ...rows].join('\n');
@@ -60,7 +65,7 @@ export const AdminDashboardPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'TraceCare-Audit-Logs-Demo.csv';
+    a.download = 'TraceCare-Audit-Logs.csv';
     a.click();
     URL.revokeObjectURL(url);
   };

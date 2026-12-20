@@ -1,11 +1,11 @@
-# TraceCare — by Team MedMinds (TechFiesta 2027)
+# TraceCare
 
 > **“The AI remembers. The doctor decides.”**
 
-A high-fidelity, interactive healthcare SaaS frontend prototype built with **React, TypeScript, Vite, Tailwind CSS, Lucide Icons, and Recharts**.
+A modern healthcare clinical workspace built with **React, TypeScript, Vite, Tailwind CSS, Lucide Icons, and Recharts**.
 
-> **Prototype / Synthetic Data Disclaimer**  
-> TraceCare uses 100% fictional patient records, simulated AI summaries, simulated consultation transcripts, and mock reminder delivery logs persisted in browser `localStorage`. It does **not** use real medical records, real transcription, paid APIs, live SMS/email delivery, or clinical validation.
+> **Note on Client-Side Architecture**  
+> All patient records, AI summaries, consultation transcripts, authentication hashes, 2FA OTP challenges, RBAC checks, and reminder delivery logs run locally in browser `localStorage` for demonstration. It is not a substitute for server-side HIPAA-compliant IAM or validated clinical decision support.
 
 ---
 
@@ -16,9 +16,9 @@ npm install
 npm run dev
 ```
 
-Then open the local URL printed by Vite (default: `http://localhost:5173`).
+Open the local URL printed by Vite (default: `http://localhost:5173`).
 
-To create a production build:
+To build for production:
 
 ```bash
 npm run build
@@ -27,30 +27,30 @@ npm run preview
 
 ---
 
-## Included Screens & Modules
+## Default Sign-In Accounts
 
-1. **Role Login (`/login`)** — One-click demo sign-in for **Doctor**, **Patient**, and **Clinic Admin** plus direct launch to flagship fictional patient **Aarav Mehta**.
-2. **Doctor Dashboard (`/doctor`)** — Today’s appointments, pending notes KPIs, safety conflict callout, searchable patient directory, active patient overview, recent clinical & AI activity, and end-to-end journey stepper.
-3. **Patient Health Record (`/patients/:id`)** — Profile header, allergies, current medications, uploaded reports, mock report uploader, and filterable chronological health timeline.
-4. **AI Clinical Summary (`/summary`)** — Overview, changes since last visit (delta cards), history, current medications, and follow-ups. **Every clinical fact includes a clickable citation badge** (e.g., `[Visit Note, p.1]`, `[Transcript, 02:15]`) that opens a slide-over **Source Viewer** with highlighted evidence, plus simulated **Generate Summary** and **Export / Print Preview**.
-5. **Consultation Memory (`/consultation`)** — Mandatory **Consent Toggle** gate, simulated recording controls (Start / Pause / Stop & Save), live timer, animated waveform, searchable speaker-labelled transcript, bookmarks, and **English / Hindi / Marathi** switching.
-6. **SOAP Notes (`/soap`)** — Simulated draft generation from Consultation Memory, inline editing, **Approve & Sign** (unlocks patient portal care instructions & records audit entry), and **Reject** with reason modal.
-7. **Ask Patient Record (`/ask`)** — Grounded mock Q&A chat with suggested demo queries, clickable source citations, and explicit **Insufficient Evidence** guardrail response (try the MRI lumbar spine query).
-8. **Safety & Conflict Detection (`/safety`)** — Side-by-side comparison of conflicting medication entries (**Metformin 500 mg BID** on Rx-204 vs. **1000 mg BID** on City Care Discharge Summary; plus **Atorvastatin 10 mg vs 20 mg**). Never automatically recommends a dose change; requires explicit doctor verification.
-9. **Patient Portal (`/portal`)** — Full **English / Hindi / Marathi** UI language switching, upcoming appointments, doctor-approved care instructions, simulated voice-based pre-visit intake, granular consent toggles (synced live with clinic), searchable health memories, report upload, daily medicine adherence tracking, and reminder confirmations.
-10. **Follow-Up Reminders (`/reminders`)** — Dual-gate workflow (**Doctor Approval** + **Simulated Patient Confirmation** required before dispatch) across Appointment, Lab Test, Medicine Schedule, and Prescription Renewal reminders, with mock delivery history.
-11. **Health Progress (`/progress`)** — Interactive Recharts line charts (HbA1c, Fasting Glucose, Blood Pressure, Weight), 7-day Medication Adherence bar chart synced with Patient Portal, synthetic measurement logger, and an explicitly labelled **Simulated / Non-Clinical / Not Validated** predicted-vs-actual glucose chart.
-12. **Admin & Audit Dashboard (`/admin`)** — Live filterable Access Audit Logs, Appointment Queue status controls, Consent Records matrix, Note Approval Status, User Roles directory, and Simulated Delivery Logs.
+| Role | Email | Password | 2FA |
+|---|---|---|---|
+| **Doctor** | `doctor@tracecare.demo` | `Doctor@123` | Enabled |
+| **Patient** | `patient@tracecare.demo` | `Patient@123` | Disabled |
+| **Clinic Admin** | `admin@tracecare.demo` | `Admin@123` | Enabled |
+
+Quick-fill credential buttons are available on the login screen.
 
 ---
 
-## Coherent Demo Journey (Flagship Patient: Aarav Mehta)
+## Key Modules & Features
 
-1. Sign in as **Patient** (`/portal`) → toggle **English / Hindi / Marathi**, submit **Voice Intake**, verify consents, confirm reminders.
-2. Switch to **Doctor** (`/consultation`) → note consent gate, test simulated recorder, switch transcript language (`en` / `hi` / `mr`).
-3. Open **AI Clinical Summary** (`/summary`) → click citations such as `[Discharge Summary, p.1]` and `[Transcript, 01:49]` to inspect highlighted evidence.
-4. Open **Safety & Conflicts** (`/safety`) → compare Metformin 500 mg vs 1000 mg and submit physician verification.
-5. Open **SOAP Notes** (`/soap`) → edit and **Approve & Sign**.
-6. Open **Follow-Up Reminders** (`/reminders`) → satisfy both gates and click **Simulate Send**.
-7. Open **Admin & Audit** (`/admin`) → inspect every action logged live in the audit trail.
-8. Click **Reset Demo** in the top bar anytime to restore the clean presentation state.
+1. **Authentication & Security (`/login`, `/security`)** — Salted SHA-256 password hashing (Web Crypto API), optional 6-digit OTP 2FA, brute-force account lockout (60s after 5 failed attempts), idle auto-lock (`5 / 15 / 30 min`), manual lock screen, password rotation, active session token fingerprint, PII contact masking, and **Strict RBAC** enforcement.
+2. **Doctor Dashboard (`/doctor`)** — Today's appointment queue, KPI cards, conflict alert callout, searchable patient directory, active patient overview, **Register New Patient**, and **Book Appointment** modals.
+3. **Patient Health Record (`/patients/:id`)** — Demographics with PII masking toggle, allergies, medications, previous consultations, uploaded reports, and filterable chronological health timeline.
+4. **AI Clinical Summary (`/summary`)** — Overview, changes-since-last-visit delta cards, history, medications, and follow-ups with clickable source citations that open a highlighted **Source Evidence Viewer** (`Esc` to close), plus print/TXT export.
+5. **Consultation Memory (`/consultation`)** — Mandatory consent toggle gate, live streaming simulated transcript replay with waveform deck, bookmarks, search, and **English / Hindi / Marathi** switching.
+6. **SOAP Notes (`/soap`)** — Patient-dynamic draft generation, inline editing, **Approve & Sign** (unlocks care instructions in Patient Portal and logs revision history), and **Reject** with reason modal.
+7. **Ask Patient Record (`/ask`)** — Grounded record chat scoped dynamically to the active patient, clickable evidence pills, **Insufficient Evidence** guardrail, and clear chat control.
+8. **Safety & Conflict Detection (`/safety`)** — Side-by-side comparison of cross-document medication discrepancies with explicit physician verification (never recommends dose changes automatically).
+9. **Patient Portal (`/portal`)** — Full **English / Hindi / Marathi** interface switching, upcoming appointments, doctor-approved care instructions, simulated voice pre-visit intake, granular consent toggles, searchable health memories, report uploads, and medicine adherence tracking.
+10. **Follow-Up Reminders (`/reminders`)** — Dual-gate workflow requiring both **Doctor Approval** and **Patient Confirmation** (plus active reminder consent) before simulated delivery.
+11. **Health Progress (`/progress`)** — Interactive Recharts trends (HbA1c, Fasting Glucose, BP, Weight), 7-day adherence chart synced with Patient Portal, measurement logger, and an illustrative predicted-vs-actual glucose chart.
+12. **Admin & Audit Dashboard (`/admin`)** — Filterable access audit logs with CSV export (formula-injection safe), appointment queue controls, consent matrix, SOAP sign-off status, user roles directory, and delivery logs.
+13. **Global Command Palette (`Ctrl+K` / `⌘K`)** — Quick search across patients, modules, and source documents (RBAC-scoped).

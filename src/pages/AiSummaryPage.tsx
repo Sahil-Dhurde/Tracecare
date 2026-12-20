@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -29,6 +29,19 @@ export const AiSummaryPage: React.FC = () => {
   const [genStep, setGenStep] = useState(0);
   const [exportOpen, setExportOpen] = useState(false);
   const navigate = useNavigate();
+  const timersRef = useRef<number[]>([]);
+
+  const clearTimers = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  };
+
+  useEffect(() => {
+    clearTimers();
+    setGenerating(false);
+    setGenStep(0);
+    return () => clearTimers();
+  }, [activePatient.id]);
 
   const summaryConsentOn = consents[activePatient.id]?.aiSummaryConsent !== false;
 
@@ -47,15 +60,20 @@ export const AiSummaryPage: React.FC = () => {
   ];
 
   const handleGenerate = () => {
+    clearTimers();
+    const targetPatientId = activePatient.id;
     setGenerating(true);
     setGenStep(0);
-    setTimeout(() => setGenStep(1), 500);
-    setTimeout(() => setGenStep(2), 1050);
-    setTimeout(() => setGenStep(3), 1550);
-    setTimeout(() => {
-      markSummaryGenerated(activePatient.id);
-      setGenerating(false);
-    }, 1850);
+    timersRef.current = [
+      window.setTimeout(() => setGenStep(1), 500),
+      window.setTimeout(() => setGenStep(2), 1050),
+      window.setTimeout(() => setGenStep(3), 1550),
+      window.setTimeout(() => {
+        markSummaryGenerated(targetPatientId);
+        setGenerating(false);
+        timersRef.current = [];
+      }, 1850),
+    ];
   };
 
   const handleDownloadTxt = () => {

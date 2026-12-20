@@ -1,18 +1,21 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, CheckCircle2, FileText, ShieldCheck, Clock, Building2, UserCheck } from 'lucide-react';
 import { useTraceCare } from '../context/TraceCareContext';
 
 function highlightText(text: string, snippet: string, extraTokens?: string[]) {
-  const needles = [snippet, ...(extraTokens ?? [])].filter((s) => s && s.trim().length > 2);
-  if (needles.length === 0) return text;
+  const unique = Array.from(
+    new Set([snippet, ...(extraTokens ?? [])].map((s) => s?.trim() ?? '').filter((s) => s.length > 2))
+  ).sort((a, b) => b.length - a.length); // match longest phrases first
 
-  const escaped = needles.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (unique.length === 0) return text;
+
+  const escaped = unique.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const regex = new RegExp(`(${escaped.join('|')})`, 'gi');
   const parts = text.split(regex);
 
   return parts.map((part, idx) => {
-    const isPrimaryMatch = snippet && part.toLowerCase() === snippet.toLowerCase();
-    const isTokenMatch = !isPrimaryMatch && needles.some((n) => n.toLowerCase() === part.toLowerCase());
+    const isPrimaryMatch = snippet && part.toLowerCase() === snippet.trim().toLowerCase();
+    const isTokenMatch = !isPrimaryMatch && unique.some((n) => n.toLowerCase() === part.toLowerCase());
     if (isPrimaryMatch) {
       return (
         <mark
@@ -36,6 +39,16 @@ function highlightText(text: string, snippet: string, extraTokens?: string[]) {
 
 export const SourceViewerModal: React.FC = () => {
   const { sourceViewerCitation, closeSourceViewer, documents } = useTraceCare();
+
+  useEffect(() => {
+    if (!sourceViewerCitation) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeSourceViewer();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sourceViewerCitation, closeSourceViewer]);
+
   if (!sourceViewerCitation) return null;
 
   const doc = documents.find((d) => d.id === sourceViewerCitation.sourceId);
@@ -140,7 +153,7 @@ export const SourceViewerModal: React.FC = () => {
         <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-3">
           <div className="flex items-center gap-2 text-xs text-slate-600">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            <span>Synthetic document · Prototype traceability demo (no real PHI)</span>
+            <span>Traceable evidence excerpt · Verified source link</span>
           </div>
           <button onClick={closeSourceViewer} className="tc-btn-secondary py-1.5 text-xs">
             Close Viewer

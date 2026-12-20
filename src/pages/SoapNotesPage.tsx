@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -18,9 +18,19 @@ import { StatusBadge } from '../components/StatusBadge';
 import { JourneyStepper } from '../components/JourneyStepper';
 import { SoapNote } from '../types';
 
+function currentTimestampLabel(): string {
+  const d = new Date();
+  const hh = d.getHours();
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ampm = hh >= 12 ? 'PM' : 'AM';
+  const h12 = hh % 12 === 0 ? 12 : hh % 12;
+  return `2026-12-20 ${String(h12).padStart(2, '0')}:${mm} ${ampm}`;
+}
+
 export const SoapNotesPage: React.FC = () => {
-  const { activePatient, soapNotes, saveSoapNote } = useTraceCare();
+  const { activePatient, currentUser, soapNotes, saveSoapNote } = useTraceCare();
   const navigate = useNavigate();
+  const genTimerRef = useRef<number | null>(null);
 
   const existing: SoapNote = soapNotes[activePatient.id] ?? {
     id: `soap-${activePatient.id}`,
@@ -42,40 +52,57 @@ export const SoapNotesPage: React.FC = () => {
   const [rejectReason, setRejectReason] = useState('');
 
   useEffect(() => {
+    if (genTimerRef.current) {
+      window.clearTimeout(genTimerRef.current);
+      genTimerRef.current = null;
+      setGenerating(false);
+    }
     setDraft(existing);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePatient.id, soapNotes[activePatient.id]?.status, soapNotes[activePatient.id]?.version]);
 
+  useEffect(() => {
+    return () => {
+      if (genTimerRef.current) window.clearTimeout(genTimerRef.current);
+    };
+  }, []);
+
   const handleGenerate = () => {
+    if (genTimerRef.current) window.clearTimeout(genTimerRef.current);
     setGenerating(true);
-    window.setTimeout(() => {
-      const latest = activePatient.measurements.filter((m) => !m.isForecast).slice(-1)[0];
-      const patConflicts = activePatient.medications.filter((m) => m.status === 'Conflict');
-      const cites = activePatient.summaryFacts.slice(0, 4).map((f) => f.citation);
+    const targetPatient = activePatient;
+    genTimerRef.current = window.setTimeout(() => {
+      const latest = targetPatient.measurements.filter((m) => !m.isForecast).slice(-1)[0];
+      const patConflicts = targetPatient.medications.filter((m) => m.status === 'Conflict');
+      const cites = targetPatient.summaryFacts.slice(0, 4).map((f) => f.citation);
       const generated: SoapNote = {
         ...draft,
+        patientId: targetPatient.id,
+        patientName: targetPatient.name,
         status: 'Pending Review',
         version: (draft.version || 0) + 1,
-        generatedAt: '2026-12-20 10:45 AM',
+        generatedAt: currentTimestampLabel(),
         subjective:
-          activePatient.id === 'pat-aarav'
-            ? `Patient (${activePatient.name}) presents for quarterly T2DM/HTN review. Reports occasional morning fatigue and mild nocturnal toe tingling [Transcript, 00:42]. Notes discrepancy between Oct clinic Rx (Metformin 500 mg BID) and Nov discharge summary (1000 mg BID) [Transcript, 01:49]. Confirms Penicillin & Sulfa allergies [Transcript, 02:51].`
-            : `${activePatient.name} (${activePatient.age}${activePatient.sex[0]}) presents for follow-up of ${activePatient.primaryConditions.join(', ')}. ${
-                activePatient.previousConsultations[0]?.chiefComplaint ?? 'Routine clinical review.'
+          targetPatient.id === 'pat-aarav'
+            ? `Patient (${targetPatient.name}) presents for quarterly T2DM/HTN review. Reports occasional morning fatigue and mild nocturnal toe tingling [Transcript, 00:42]. Notes discrepancy between Oct clinic Rx (Metformin 500 mg BID) and Nov discharge summary (1000 mg BID) [Transcript, 01:49]. Confirms Penicillin & Sulfa allergies [Transcript, 02:51].`
+            : `${targetPatient.name} (${targetPatient.age}${targetPatient.sex[0]}) presents for follow-up of ${targetPatient.primaryConditions.join(', ')}. ${
+                targetPatient.previousConsultations[0]?.chiefComplaint ?? 'Routine clinical review.'
               }`,
         objective: latest
           ? `Latest vitals/labs (${latest.label}): BP ${latest.systolicBp}/${latest.diastolicBp} mmHg, HbA1c ${latest.hba1c}%, Fasting Glucose ${latest.fastingGlucose} mg/dL, Weight ${latest.weightKg} kg.`
           : 'Recent vitals pending in-room entry.',
-        assessment: `1. ${activePatient.primaryConditions.join(' / ')} — Draft working assessment only; NOT a confirmed diagnosis.\n2. ${
+        assessment: `1. ${targetPatient.primaryConditions.join(' / ')} — Draft working assessment only; NOT a confirmed diagnosis.\n2. ${
           patConflicts.length > 0
             ? `Medication discrepancy flagged (${patConflicts.map((m) => m.name).join(', ')}) — requires explicit physician verification.`
             : 'No conflicting medication entries currently flagged.'
-        }\n3. Allergies: ${activePatient.allergies.length ? activePatient.allergies.map((a) => a.substance).join(', ') : 'No known drug allergies.'}`,
+        }\n3. Allergies: ${targetPatient.allergies.length ? targetPatient.allergies.map((a) => a.substance).join(', ') : 'No known drug allergies.'}`,
         plan: `1. Review source documents and confirm active medication regimen.\n2. Complete scheduled follow-up testing and clinical exam.\n3. Dispatch patient reminders ONLY after physician sign-off and simulated patient confirmation.`,
         citations: cites,
       };
       setDraft(generated);
       saveSoapNote(generated, 'Simulated SOAP Draft Generated', 'info');
       setGenerating(false);
+      genTimerRef.current = null;
     }, 950);
   };
 
@@ -83,8 +110,8 @@ export const SoapNotesPage: React.FC = () => {
     const approved: SoapNote = {
       ...draft,
       status: 'Approved',
-      approvedBy: 'Dr. Ananya Deshmukh, MD',
-      approvedAt: '2026-12-20 10:52 AM',
+      approvedBy: currentUser.name,
+      approvedAt: currentTimestampLabel(),
       rejectionReason: undefined,
     };
     setDraft(approved);

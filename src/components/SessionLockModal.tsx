@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
-import { Lock, LogOut, ShieldCheck, Unlock } from 'lucide-react';
+import { Eye, EyeOff, Lock, LogOut, ShieldCheck, Unlock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTraceCare } from '../context/TraceCareContext';
 
+const MAX_UNLOCK_ATTEMPTS = 5;
+
 export const SessionLockModal: React.FC = () => {
-  const { isSessionLocked, currentUser, unlockSession, logout } = useTraceCare();
+  const { isSessionLocked, currentUser, unlockSession, logout, showToast } = useTraceCare();
   const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [attempts, setAttempts] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -19,10 +23,22 @@ export const SessionLockModal: React.FC = () => {
     const res = await unlockSession(password);
     setBusy(false);
     if (!res.ok) {
-      setError(res.error ?? 'Could not unlock session.');
+      const next = attempts + 1;
+      setAttempts(next);
+      if (next >= MAX_UNLOCK_ATTEMPTS) {
+        setPassword('');
+        setAttempts(0);
+        logout();
+        showToast('Signed out after too many failed unlock attempts.', 'warning');
+        navigate('/login');
+        return;
+      }
+      setError(`${res.error ?? 'Incorrect password.'} (${MAX_UNLOCK_ATTEMPTS - next} attempt(s) left)`);
       return;
     }
     setPassword('');
+    setAttempts(0);
+    setShowPass(false);
   };
 
   return (
@@ -43,15 +59,25 @@ export const SessionLockModal: React.FC = () => {
 
         <div className="text-left space-y-1.5">
           <label className="text-xs font-semibold text-slate-700">Re-enter Password to Resume</label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
-            className="tc-input"
-            required
-            autoFocus
-          />
+          <div className="relative">
+            <input
+              type={showPass ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password"
+              className="tc-input pr-10"
+              required
+              autoFocus
+            />
+            <button
+              type="button"
+              onClick={() => setShowPass((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              aria-label="Toggle password visibility"
+            >
+              {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
           {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
         </div>
 
@@ -63,6 +89,8 @@ export const SessionLockModal: React.FC = () => {
         <button
           type="button"
           onClick={() => {
+            setAttempts(0);
+            setPassword('');
             logout();
             navigate('/login');
           }}

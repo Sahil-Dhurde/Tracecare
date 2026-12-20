@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldAlert, ArrowRight } from 'lucide-react';
+import { ShieldAlert, LogIn } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTraceCare } from '../context/TraceCareContext';
 import { UserRole } from '../types';
@@ -11,14 +11,12 @@ interface RoleGuardProps {
 }
 
 export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, featureName, children }) => {
-  const { currentRole, securitySettings, loginAsRole } = useTraceCare();
+  const { currentRole, securitySettings, logout } = useTraceCare();
   const navigate = useNavigate();
 
   if (!securitySettings.enforceStrictRBAC || (currentRole && allowedRoles.includes(currentRole))) {
     return <>{children}</>;
   }
-
-  const requiredRole = allowedRoles[0];
 
   return (
     <div className="tc-card max-w-lg mx-auto my-12 p-8 text-center space-y-4">
@@ -38,18 +36,21 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, featureName,
           onClick={() => navigate(currentRole === 'patient' ? '/portal' : '/doctor')}
           className="tc-btn-secondary text-xs"
         >
-          Go to My Home
+          Return to My Home
         </button>
         <button
-          onClick={() => loginAsRole(requiredRole)}
+          onClick={() => {
+            logout();
+            navigate('/login');
+          }}
           className="tc-btn-primary text-xs"
         >
-          Switch to {requiredRole.toUpperCase()} Role
-          <ArrowRight className="h-3.5 w-3.5" />
+          <LogIn className="h-3.5 w-3.5" />
+          Sign in with Authorized Account
         </button>
       </div>
       <p className="text-[11px] text-slate-400">
-        Strict RBAC enforcement can be toggled anytime in Security Center.
+        For security, privilege escalation is blocked while Strict RBAC is enabled.
       </p>
     </div>
   );

@@ -15,6 +15,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
 
   handleReset = () => {
     try {
+      localStorage.removeItem('tracecare_workspace_v4');
       localStorage.removeItem('tracecare_medminds_demo_v3');
     } catch {
       // ignore
@@ -30,11 +31,11 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
               <AlertTriangle className="h-6 w-6" />
             </div>
-            <h1 className="text-lg font-bold text-slate-900">TraceCare Demo Recovery</h1>
+            <h1 className="text-lg font-bold text-slate-900">TraceCare Recovery</h1>
             <p className="text-xs text-slate-600 leading-relaxed">{this.state.message}</p>
             <button onClick={this.handleReset} className="tc-btn-primary w-full">
               <RotateCcw className="h-4 w-4" />
-              Reset Demo State &amp; Reload
+              Reset Workspace State &amp; Reload
             </button>
           </div>
         </div>

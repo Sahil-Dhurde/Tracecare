@@ -26,10 +26,11 @@ interface CommandPaletteProps {
 }
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose }) => {
-  const { patients, documents, setActivePatientId, openSourceViewer } = useTraceCare();
+  const { patients, documents, activePatientId, currentRole, securitySettings, setActivePatientId, openSourceViewer } = useTraceCare();
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
   const navigate = useNavigate();
+  const isPatientScoped = currentRole === 'patient' && securitySettings.enforceStrictRBAC;
 
   useEffect(() => {
     if (open) {
@@ -39,20 +40,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
   }, [open]);
 
   const pages = useMemo(
-    () => [
-      { label: 'Doctor Dashboard', hint: 'Appointments & overview', to: '/doctor', icon: LayoutDashboard },
-      { label: 'AI Clinical Summary', hint: 'Evidence-cited synthesis', to: '/summary', icon: Sparkles },
-      { label: 'Consultation Memory', hint: 'Consent & live transcript', to: '/consultation', icon: Mic },
-      { label: 'SOAP Notes', hint: 'Draft, edit & approve', to: '/soap', icon: ClipboardCheck },
-      { label: 'Ask Patient Record', hint: 'Grounded record chat', to: '/ask', icon: MessageSquareText },
-      { label: 'Safety & Conflicts', hint: 'Cross-document checks', to: '/safety', icon: AlertTriangle },
-      { label: 'Patient Portal', hint: 'Multilingual care portal', to: '/portal', icon: UserRound },
-      { label: 'Follow-Up Reminders', hint: 'Dual-gate delivery', to: '/reminders', icon: BellRing },
-      { label: 'Health Progress', hint: 'Trends & adherence charts', to: '/progress', icon: TrendingUp },
-      { label: 'Admin & Audit', hint: 'Compliance & queue', to: '/admin', icon: ShieldCheck },
-      { label: 'Security Center', hint: '2FA, sessions, RBAC & password', to: '/security', icon: LockKeyhole },
-    ],
-    []
+    () =>
+      [
+        { label: 'Doctor Dashboard', hint: 'Appointments & overview', to: '/doctor', icon: LayoutDashboard, clinicianOnly: true },
+        { label: 'AI Clinical Summary', hint: 'Evidence-cited synthesis', to: '/summary', icon: Sparkles, clinicianOnly: false },
+        { label: 'Consultation Memory', hint: 'Consent & live transcript', to: '/consultation', icon: Mic, clinicianOnly: true },
+        { label: 'SOAP Notes', hint: 'Draft, edit & approve', to: '/soap', icon: ClipboardCheck, clinicianOnly: true },
+        { label: 'Ask Patient Record', hint: 'Grounded record chat', to: '/ask', icon: MessageSquareText, clinicianOnly: false },
+        { label: 'Safety & Conflicts', hint: 'Cross-document checks', to: '/safety', icon: AlertTriangle, clinicianOnly: true },
+        { label: 'Patient Portal', hint: 'Multilingual care portal', to: '/portal', icon: UserRound, clinicianOnly: false },
+        { label: 'Follow-Up Reminders', hint: 'Dual-gate delivery', to: '/reminders', icon: BellRing, clinicianOnly: false },
+        { label: 'Health Progress', hint: 'Trends & adherence charts', to: '/progress', icon: TrendingUp, clinicianOnly: false },
+        { label: 'Admin & Audit', hint: 'Compliance & queue', to: '/admin', icon: ShieldCheck, clinicianOnly: true },
+        { label: 'Security Center', hint: '2FA, sessions, RBAC & password', to: '/security', icon: LockKeyhole, clinicianOnly: false },
+      ].filter((p) => !isPatientScoped || !p.clinicianOnly),
+    [isPatientScoped]
   );
 
   const q = query.trim().toLowerCase();
@@ -64,22 +66,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
 
   const matchedPatients = useMemo(
     () =>
-      patients.filter(
+      (isPatientScoped ? patients.filter((p) => p.id === activePatientId) : patients).filter(
         (p) =>
           !q ||
           p.name.toLowerCase().includes(q) ||
           p.mrn.toLowerCase().includes(q) ||
           p.primaryConditions.some((c) => c.toLowerCase().includes(q))
       ),
-    [patients, q]
+    [patients, q, isPatientScoped, activePatientId]
   );
 
   const matchedDocs = useMemo(
     () =>
-      documents
+      (isPatientScoped ? documents.filter((d) => d.patientId === activePatientId) : documents)
         .filter((d) => !q || d.title.toLowerCase().includes(q) || d.type.toLowerCase().includes(q))
         .slice(0, 4),
-    [documents, q]
+    [documents, q, isPatientScoped, activePatientId]
   );
 
   if (!open) return null;

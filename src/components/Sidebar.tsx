@@ -128,7 +128,7 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
             TraceCare
           </p>
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-teal-700 truncate">
-            by Team MedMinds
+            Clinical AI Workspace
           </p>
         </div>
       </div>

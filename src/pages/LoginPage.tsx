@@ -48,6 +48,7 @@ export const LoginPage: React.FC = () => {
     registerAccount,
     setActivePatientId,
     users,
+    credentials,
   } = useTraceCare();
   const navigate = useNavigate();
 
@@ -97,7 +98,6 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setError('');
     setLoading(true);
-    setActivePatientId('pat-aarav');
     const result = await authenticateCredentials(email, password);
     setLoading(false);
 
@@ -107,6 +107,7 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
+    setActivePatientId('pat-aarav');
     if (result.requires2FA && result.pendingUserId && result.otpCode) {
       setPendingUserId(result.pendingUserId);
       setIssuedOtp(result.otpCode);
@@ -162,8 +163,14 @@ export const LoginPage: React.FC = () => {
     setMode('signin');
     setEmail(acc.email);
     setPassword(acc.password);
-    setError('');
-    setLockedUntil(null);
+    const existingCred = credentials.find((c) => c.email.toLowerCase() === acc.email.toLowerCase());
+    if (existingCred?.lockedUntil && existingCred.lockedUntil > Date.now()) {
+      setLockedUntil(existingCred.lockedUntil);
+      setError('Account temporarily locked due to repeated failed attempts.');
+    } else {
+      setLockedUntil(null);
+      setError('');
+    }
   };
 
   const strengthColors = ['bg-rose-500', 'bg-rose-400', 'bg-amber-400', 'bg-teal-500', 'bg-emerald-600'];
@@ -182,7 +189,7 @@ export const LoginPage: React.FC = () => {
                 TraceCare
               </p>
               <p className="mt-0.5 text-[11px] font-semibold text-teal-700">
-                by Team MedMinds
+                Clinical AI Workspace
               </p>
             </div>
           </div>

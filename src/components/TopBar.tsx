@@ -34,20 +34,39 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileNav, onOpenCommand }
     conflicts,
     soapNotes,
     reminders,
+    securitySettings,
+    showToast,
   } = useTraceCare();
   const navigate = useNavigate();
   const [notifOpen, setNotifOpen] = useState(false);
 
-  const openConflicts = conflicts.filter((c) => c.status === 'Needs Doctor Verification');
-  const pendingNotes = Object.values(soapNotes).filter(
-    (s) => s.status === 'Pending Review' || s.status === 'Draft'
+  const isPatientScoped = currentRole === 'patient' && securitySettings.enforceStrictRBAC;
+
+  const openConflicts = conflicts.filter(
+    (c) =>
+      c.status === 'Needs Doctor Verification' &&
+      (!isPatientScoped || c.patientId === activePatientId)
   );
+  const pendingNotes = isPatientScoped
+    ? []
+    : Object.values(soapNotes).filter(
+        (s) => s.status === 'Pending Review' || s.status === 'Draft'
+      );
   const readyReminders = reminders.filter(
-    (r) => r.doctorApproved && r.patientConfirmed && r.deliveryStatus !== 'Delivered (Simulated)'
+    (r) =>
+      r.doctorApproved &&
+      r.patientConfirmed &&
+      r.deliveryStatus !== 'Delivered (Simulated)' &&
+      (!isPatientScoped || r.patientId === activePatientId)
   );
   const alertCount = openConflicts.length + pendingNotes.length + readyReminders.length;
 
   const handleRoleSwitch = (role: UserRole) => {
+    if (role === currentRole) return;
+    if (securitySettings.enforceStrictRBAC && currentRole === 'patient' && (role === 'doctor' || role === 'admin')) {
+      showToast(`Strict RBAC active — sign in with a ${role} account to switch.`, 'warning');
+      return;
+    }
     loginAsRole(role);
     if (role === 'doctor') navigate('/doctor');
     else if (role === 'patient') navigate('/portal');
@@ -87,9 +106,10 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileNav, onOpenCommand }
             id="patient-switcher"
             value={activePatientId}
             onChange={(e) => setActivePatientId(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+            disabled={isPatientScoped}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500/20 disabled:opacity-70"
           >
-            {patients.map((p) => (
+            {(isPatientScoped ? patients.filter((p) => p.id === activePatientId) : patients).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} ({p.mrn})
               </option>
@@ -201,19 +221,25 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileNav, onOpenCommand }
         </button>
 
         <div className="hidden md:flex items-center rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 shadow-[0_1px_2px_rgba(15,23,42,0.06)_inset]">
-          {(['doctor', 'patient', 'admin'] as UserRole[]).map((role) => (
-            <button
-              key={role}
-              onClick={() => handleRoleSwitch(role)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold capitalize transition-all ${
-                currentRole === role
-                  ? 'bg-white text-slate-900 shadow-[0_2px_6px_-2px_rgba(15,23,42,0.18)]'
-                  : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              {role}
-            </button>
-          ))}
+          {(['doctor', 'patient', 'admin'] as UserRole[]).map((role) => {
+            const blocked = securitySettings.enforceStrictRBAC && currentRole === 'patient' && role !== 'patient';
+            return (
+              <button
+                key={role}
+                onClick={() => handleRoleSwitch(role)}
+                title={blocked ? `Sign in as ${role} to switch` : `Switch to ${role}`}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold capitalize transition-all ${
+                  currentRole === role
+                    ? 'bg-white text-slate-900 shadow-[0_2px_6px_-2px_rgba(15,23,42,0.18)]'
+                    : blocked
+                    ? 'text-slate-300 cursor-not-allowed'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                {role}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-2 border-l border-slate-200 pl-2.5">

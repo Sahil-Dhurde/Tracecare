@@ -14,17 +14,18 @@ const STEPS = [
 ];
 
 export const JourneyStepper: React.FC = () => {
-  const { activePatient, consents, soapNotes, reminders } = useTraceCare();
+  const { activePatient, consents, soapNotes, reminders, documents, summaryGeneratedAt } = useTraceCare();
   const location = useLocation();
   const consent = consents[activePatient.id];
   const soap = soapNotes[activePatient.id];
   const patReminders = reminders.filter((r) => r.patientId === activePatient.id);
+  const hasTranscript = documents.some((d) => d.patientId === activePatient.id && d.type === 'Transcript');
 
   const doneMap: Record<string, boolean> = {
     intake: activePatient.intakeSubmissions.length > 0,
     consent: Boolean(consent?.recordingConsent),
-    transcript: true,
-    summary: true,
+    transcript: hasTranscript,
+    summary: Boolean(summaryGeneratedAt[activePatient.id]),
     soap: soap ? soap.status !== 'Not Generated' : false,
     approve: soap?.status === 'Approved',
     reminders: patReminders.some((r) => r.deliveryStatus === 'Delivered (Simulated)' || (r.doctorApproved && r.patientConfirmed)),
@@ -34,7 +35,7 @@ export const JourneyStepper: React.FC = () => {
     <div className="tc-card px-4 py-2.5 overflow-x-auto">
       <div className="flex items-center justify-between gap-2 min-w-max">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mr-2">
-          End-to-End Demo Journey
+          Clinical Workflow Progress
         </span>
         <div className="flex items-center gap-1.5">
           {STEPS.map((step, i) => {

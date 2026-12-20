@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Loader2,
@@ -6,6 +6,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { useTraceCare } from '../context/TraceCareContext';
 import { PatientBanner } from '../components/PatientBanner';
@@ -33,11 +34,19 @@ export const AskRecordPage: React.FC = () => {
   });
 
   const [messages, setMessages] = useState<ChatMessage[]>([buildWelcome()]);
+  const replyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (replyTimerRef.current) {
+      window.clearTimeout(replyTimerRef.current);
+      replyTimerRef.current = null;
+    }
     setMessages([buildWelcome()]);
     setInput('');
     setThinking(false);
+    return () => {
+      if (replyTimerRef.current) window.clearTimeout(replyTimerRef.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePatient.id]);
 
@@ -172,7 +181,7 @@ export const AskRecordPage: React.FC = () => {
     setInput('');
     setThinking(true);
 
-    window.setTimeout(() => {
+    replyTimerRef.current = window.setTimeout(() => {
       const answer = resolveAnswer(trimmed);
       const botMsg: ChatMessage = {
         id: `a-${Date.now()}`,
@@ -184,6 +193,7 @@ export const AskRecordPage: React.FC = () => {
       };
       setMessages((prev) => [...prev, botMsg]);
       setThinking(false);
+      replyTimerRef.current = null;
       addAuditLog(
         answer.insufficientEvidence ? 'Ask Record: Insufficient Evidence' : 'Ask Record: Grounded Answer',
         'Ask Patient Record',
@@ -249,9 +259,27 @@ export const AskRecordPage: React.FC = () => {
                 <MessageSquareText className="h-4 w-4 text-teal-600" />
                 <span className="text-sm font-bold text-slate-900">Record Chat — {activePatient.name}</span>
               </div>
-              <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                Mock Grounded AI
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (replyTimerRef.current) {
+                      window.clearTimeout(replyTimerRef.current);
+                      replyTimerRef.current = null;
+                    }
+                    setThinking(false);
+                    setMessages([buildWelcome()]);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-rose-200 hover:text-rose-700"
+                  title="Clear conversation"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Clear
+                </button>
+                <span className="rounded bg-teal-50 border border-teal-200 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
+                  Grounded QA
+                </span>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-4">

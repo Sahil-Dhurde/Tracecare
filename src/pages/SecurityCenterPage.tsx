@@ -24,12 +24,16 @@ export const SecurityCenterPage: React.FC = () => {
     securitySettings,
     updateSecuritySettings,
     toggleUserTwoFactor,
+    clearAccountLockout,
     changePassword,
     lockSession,
     logout,
     auditLogs,
   } = useTraceCare();
   const navigate = useNavigate();
+
+  const canManageClinicPolicies = currentUser.role === 'admin' || currentUser.role === 'doctor' || !securitySettings.enforceStrictRBAC;
+  const lockedAccounts = credentials.filter((c) => c.lockedUntil && c.lockedUntil > Date.now());
 
   const myCred = credentials.find((c) => c.userId === currentUser.id);
   const [remainingSec, setRemainingSec] = useState(0);
@@ -243,31 +247,40 @@ export const SecurityCenterPage: React.FC = () => {
                   desc: 'Require a 6-digit OTP verification step whenever this account signs in.',
                   checked: Boolean(myCred?.twoFactorEnabled),
                   onToggle: () => toggleUserTwoFactor(currentUser.id),
+                  restricted: false,
                 },
                 {
                   label: 'Enforce Global 2FA Policy',
                   desc: 'Honor 2FA challenges on sign-in across enabled clinic accounts.',
                   checked: securitySettings.require2FA,
                   onToggle: () => updateSecuritySettings({ require2FA: !securitySettings.require2FA }),
+                  restricted: !canManageClinicPolicies,
                 },
                 {
                   label: 'Strict Role-Based Access Control (RBAC)',
                   desc: 'Block Patient role from accessing Admin Audit Console and clinician-only routes.',
                   checked: securitySettings.enforceStrictRBAC,
                   onToggle: () => updateSecuritySettings({ enforceStrictRBAC: !securitySettings.enforceStrictRBAC }),
+                  restricted: !canManageClinicPolicies,
                 },
                 {
                   label: 'Mask Sensitive Contact Info (PII Privacy)',
                   desc: 'Obscure patient phone numbers & emails on Health Record screens.',
                   checked: securitySettings.maskSensitiveContact,
                   onToggle: () => updateSecuritySettings({ maskSensitiveContact: !securitySettings.maskSensitiveContact }),
+                  restricted: !canManageClinicPolicies,
                 },
               ].map((item, idx) => (
                 <div key={idx} className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
                   <div>
-                    <p className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <p className="text-sm font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
                       {idx === 3 && <EyeOff className="h-3.5 w-3.5 text-teal-600" />}
                       {item.label}
+                      {item.restricted && (
+                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                          Admin / Doctor Only
+                        </span>
+                      )}
                     </p>
                     <p className="text-xs text-slate-600 mt-0.5">{item.desc}</p>
                   </div>
@@ -275,8 +288,9 @@ export const SecurityCenterPage: React.FC = () => {
                     type="button"
                     role="switch"
                     aria-checked={item.checked}
+                    disabled={item.restricted}
                     onClick={item.onToggle}
-                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                       item.checked ? 'bg-teal-600' : 'bg-slate-300'
                     }`}
                   >
@@ -296,10 +310,11 @@ export const SecurityCenterPage: React.FC = () => {
                 </div>
                 <select
                   value={securitySettings.idleTimeoutMinutes}
+                  disabled={!canManageClinicPolicies}
                   onChange={(e) =>
                     updateSecuritySettings({ idleTimeoutMinutes: Number(e.target.value) as 5 | 15 | 30 })
                   }
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800"
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 disabled:opacity-50"
                 >
                   <option value={5}>5 minutes</option>
                   <option value={15}>15 minutes</option>
@@ -307,6 +322,26 @@ export const SecurityCenterPage: React.FC = () => {
                 </select>
               </div>
             </div>
+
+            {canManageClinicPolicies && lockedAccounts.length > 0 && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                  Temporarily Locked Accounts ({lockedAccounts.length})
+                </p>
+                {lockedAccounts.map((c) => (
+                  <div key={c.userId} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-slate-900">{c.email}</span>
+                    <button
+                      type="button"
+                      onClick={() => clearAccountLockout(c.userId)}
+                      className="rounded-lg border border-amber-400 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Clear Lockout
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

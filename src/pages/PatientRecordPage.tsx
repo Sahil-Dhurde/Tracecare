@@ -18,7 +18,7 @@ import { useTraceCare } from '../context/TraceCareContext';
 import { PatientBanner } from '../components/PatientBanner';
 import { CitationBadge } from '../components/CitationBadge';
 import { StatusBadge } from '../components/StatusBadge';
-import { maskPhoneNumber } from '../utils/security';
+import { maskEmail, maskPhoneNumber } from '../utils/security';
 import { TimelineEvent } from '../types';
 
 export const PatientRecordPage: React.FC = () => {
@@ -71,7 +71,7 @@ export const PatientRecordPage: React.FC = () => {
       activePatient.id,
       uploadTitle.trim(),
       uploadType,
-      `Key finding: Synthetic ${uploadType.toLowerCase()} uploaded during TechFiesta 2027 demo for ${activePatient.name}. Ready for physician review.`
+      `Key finding: ${uploadType} uploaded for ${activePatient.name}. Ready for physician review.`
     );
     setUploadTitle('');
     setShowUploadBox(false);
@@ -164,6 +164,9 @@ export const PatientRecordPage: React.FC = () => {
                 <p className="text-[11px] text-slate-500">Contact</p>
                 <p className="text-xs font-medium text-slate-700">
                   {maskPhoneNumber(activePatient.phone, securitySettings.maskSensitiveContact)}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {maskEmail(activePatient.email, securitySettings.maskSensitiveContact)}
                 </p>
               </div>
               <div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, ShieldAlert, Calendar, UserCheck } from 'lucide-react';
+import { CheckCircle2, ShieldAlert, Calendar, UserCheck } from 'lucide-react';
 import { useTraceCare } from '../context/TraceCareContext';
 import { StatusBadge } from './StatusBadge';
 
@@ -65,7 +65,7 @@ export const PatientBanner: React.FC<{ actions?: React.ReactNode }> = ({ actions
         {actions}
         {openConflicts === 0 && conflicts.some((c) => c.patientId === activePatient.id) && (
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-            <AlertTriangle className="h-3 w-3" /> Conflicts Reviewed
+            <CheckCircle2 className="h-3 w-3" /> Conflicts Reviewed
           </span>
         )}
       </div>

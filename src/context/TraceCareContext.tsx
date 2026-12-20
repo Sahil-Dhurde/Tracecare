@@ -46,7 +46,7 @@ import {
   SESSION_TIMEOUT_DEFAULT_MIN,
 } from '../utils/security';
 
-const STORAGE_KEY = 'tracecare_medminds_demo_v3';
+const STORAGE_KEY = 'tracecare_workspace_v4';
 
 function buildSeedCredentials(): AuthCredential[] {
   return [
@@ -213,6 +213,7 @@ interface TraceCareContextValue extends PersistedState {
   changePassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   updateSecuritySettings: (patch: Partial<SecuritySettings>) => void;
   toggleUserTwoFactor: (userId: string) => void;
+  clearAccountLockout: (userId: string) => void;
   lockSession: (reason?: string) => void;
   unlockSession: (password: string) => Promise<{ ok: boolean; error?: string }>;
   touchSessionActivity: () => void;
@@ -261,15 +262,19 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     module: string,
     details: string,
     severity: AuditLogEntry['severity'] = 'info',
-    patientId?: string
+    patientId?: string,
+    actorOverride?: { name: string; role: UserRole | 'System' }
   ): AuditLogEntry => {
     const targetPatient = current.patients.find((p) => p.id === (patientId ?? current.activePatientId)) ?? current.patients[0];
-    const actorUser = current.users.find((u) => u.role === (current.currentRole ?? 'doctor')) ?? current.users[0];
+    const actorUser =
+      (current.activeSession && current.users.find((u) => u.id === current.activeSession?.userId)) ||
+      current.users.find((u) => u.role === (current.currentRole ?? 'doctor')) ||
+      current.users[0];
     return {
       id: `aud-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       timestamp: nowLabel(),
-      actor: actorUser.name,
-      role: current.currentRole ?? 'doctor',
+      actor: actorOverride?.name ?? actorUser.name,
+      role: actorOverride?.role ?? (current.currentRole ?? 'doctor'),
       patientId: targetPatient.id,
       patientName: targetPatient.name,
       action,
@@ -379,15 +384,31 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const resetDemoData = () => {
     const fresh = buildInitialState();
-    fresh.currentRole = state.currentRole ?? 'doctor';
+    const keepRole = state.currentRole ?? 'doctor';
+    const keepUser = fresh.users.find((u) => u.role === keepRole) ?? fresh.users[0];
+    const now = Date.now();
+    fresh.currentRole = keepRole;
+    fresh.activeSession = state.currentRole
+      ? {
+          token: generateSessionToken(),
+          userId: keepUser.id,
+          role: keepRole,
+          startedAt: now,
+          lastActivityAt: now,
+          expiresAt: now + fresh.securitySettings.idleTimeoutMinutes * 60_000,
+          deviceLabel: getDeviceLabel(),
+          mfaVerified: Boolean(state.activeSession?.mfaVerified),
+        }
+      : null;
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('tracecare_medminds_demo_v3');
     } catch {
       // ignore
     }
     setState(fresh);
     setSourceViewerCitation(null);
-    showToast('Demo data reset to clean TechFiesta 2027 presentation state.', 'info');
+    showToast('Workspace data reset to initial state.', 'info');
   };
 
   const openSourceViewer = (citation: CitationRef) => {
@@ -1118,14 +1139,38 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const normalized = email.trim().toLowerCase();
     const cred = state.credentials.find((c) => c.email.toLowerCase() === normalized);
     if (!cred) {
-      addAuditLog('Failed Login Attempt', 'Security & Auth', `Unknown account email attempted: ${normalized}`, 'warning');
+      setState((prev) => ({
+        ...prev,
+        auditLogs: [
+          makeAuditEntry(prev, 'Failed Login Attempt', 'Security & Auth', `Unknown account email attempted: ${normalized}`, 'warning', undefined, { name: 'Auth Gateway', role: 'System' }),
+          ...prev.auditLogs,
+        ],
+      }));
       return { ok: false, error: 'Invalid email or password.' };
+    }
+
+    const user = state.users.find((u) => u.id === cred.userId) ?? state.users[0];
+    if (user.status === 'Inactive') {
+      setState((prev) => ({
+        ...prev,
+        auditLogs: [
+          makeAuditEntry(prev, 'Blocked Inactive Account Login', 'Security & Auth', `Deactivated account attempted sign-in: ${cred.email}.`, 'warning', undefined, { name: user.name, role: user.role }),
+          ...prev.auditLogs,
+        ],
+      }));
+      return { ok: false, error: 'This account has been deactivated by an administrator.' };
     }
 
     const now = Date.now();
     if (cred.lockedUntil && cred.lockedUntil > now) {
       const secs = Math.ceil((cred.lockedUntil - now) / 1000);
-      addAuditLog('Blocked Locked Account Login', 'Security & Auth', `Attempted sign-in for locked account ${cred.email}.`, 'warning');
+      setState((prev) => ({
+        ...prev,
+        auditLogs: [
+          makeAuditEntry(prev, 'Blocked Locked Account Login', 'Security & Auth', `Attempted sign-in for locked account ${cred.email}.`, 'warning', undefined, { name: user.name, role: user.role }),
+          ...prev.auditLogs,
+        ],
+      }));
       return {
         ok: false,
         lockedUntil: cred.lockedUntil,
@@ -1151,7 +1196,9 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             shouldLock
               ? `${cred.email} locked for 60s after ${MAX_FAILED_ATTEMPTS} consecutive failed password attempts.`
               : `Invalid password for ${cred.email} (attempt ${nextFails}/${MAX_FAILED_ATTEMPTS}).`,
-            'warning'
+            'warning',
+            undefined,
+            { name: user.name, role: user.role }
           ),
           ...prev.auditLogs,
         ],
@@ -1174,7 +1221,6 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       upgradedAlgo = 'SHA-256';
     }
 
-    const user = state.users.find((u) => u.id === cred.userId) ?? state.users[0];
     if (state.securitySettings.require2FA && cred.twoFactorEnabled) {
       const otpCode = generateOtpCode();
       setState((prev) => ({
@@ -1185,7 +1231,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             : c
         ),
         auditLogs: [
-          makeAuditEntry(prev, '2FA Challenge Issued', 'Security & Auth', `6-digit OTP challenge generated for ${cred.email}.`, 'info'),
+          makeAuditEntry(prev, '2FA Challenge Issued', 'Security & Auth', `6-digit OTP challenge generated for ${cred.email}.`, 'info', undefined, { name: user.name, role: user.role }),
           ...prev.auditLogs,
         ],
       }));
@@ -1204,7 +1250,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           : c
       ),
       auditLogs: [
-        makeAuditEntry(prev, 'Authenticated Sign-In', 'Security & Auth', `${user.name} (${user.role.toUpperCase()}) signed in with password.`, 'success'),
+        makeAuditEntry(prev, 'Authenticated Sign-In', 'Security & Auth', `${user.name} (${user.role.toUpperCase()}) signed in with password.`, 'success', undefined, { name: user.name, role: user.role }),
         ...prev.auditLogs,
       ],
     }));
@@ -1378,6 +1424,23 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     showToast('Two-factor authentication setting saved.', 'info');
   };
 
+  const clearAccountLockout = (userId: string) => {
+    setState((prev) => {
+      const target = prev.credentials.find((c) => c.userId === userId);
+      return {
+        ...prev,
+        credentials: prev.credentials.map((c) =>
+          c.userId === userId ? { ...c, failedAttempts: 0, lockedUntil: null } : c
+        ),
+        auditLogs: [
+          makeAuditEntry(prev, 'Account Lockout Cleared', 'Security Center', `Cleared brute-force lockout for ${target?.email ?? userId}.`, 'success'),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Account lockout cleared.', 'success');
+  };
+
   const lockSession = (reason = 'Manual lock') => {
     setState((prev) => ({
       ...prev,
@@ -1475,6 +1538,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         changePassword,
         updateSecuritySettings,
         toggleUserTwoFactor,
+        clearAccountLockout,
         lockSession,
         unlockSession,
         touchSessionActivity,
