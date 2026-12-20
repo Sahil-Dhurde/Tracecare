@@ -302,3 +302,46 @@ export interface ChatMessage {
   citations?: CitationRef[];
   insufficientEvidence?: boolean;
 }
+
+export interface AuthCredential {
+  userId: string;
+  email: string;
+  role: UserRole;
+  salt: string;
+  passwordHash: string;
+  hashAlgo: 'SHA-256' | 'seed';
+  twoFactorEnabled: boolean;
+  failedAttempts: number;
+  lockedUntil: number | null;
+  lastLoginAt?: string;
+  lastPasswordChangeAt: string;
+}
+
+export interface SessionInfo {
+  token: string;
+  userId: string;
+  role: UserRole;
+  startedAt: number;
+  expiresAt: number;
+  lastActivityAt: number;
+  deviceLabel: string;
+  mfaVerified: boolean;
+}
+
+export interface SecuritySettings {
+  idleTimeoutMinutes: 5 | 15 | 30;
+  require2FA: boolean;
+  enforceStrictRBAC: boolean;
+  maskSensitiveContact: boolean;
+}
+
+export interface AuthResult {
+  ok: boolean;
+  role?: UserRole;
+  requires2FA?: boolean;
+  pendingUserId?: string;
+  otpCode?: string;
+  error?: string;
+  lockedUntil?: number | null;
+  remainingAttempts?: number;
+}

@@ -18,6 +18,7 @@ import { useTraceCare } from '../context/TraceCareContext';
 import { PatientBanner } from '../components/PatientBanner';
 import { CitationBadge } from '../components/CitationBadge';
 import { StatusBadge } from '../components/StatusBadge';
+import { maskPhoneNumber } from '../utils/security';
 import { TimelineEvent } from '../types';
 
 export const PatientRecordPage: React.FC = () => {
@@ -31,6 +32,8 @@ export const PatientRecordPage: React.FC = () => {
     timeline,
     openSourceViewer,
     uploadMockReport,
+    securitySettings,
+    updateSecuritySettings,
   } = useTraceCare();
 
   const [eventFilter, setEventFilter] = useState<'all' | TimelineEvent['type']>('all');
@@ -137,9 +140,17 @@ export const PatientRecordPage: React.FC = () => {
         <div className="xl:col-span-5 space-y-5">
           {/* Demographics */}
           <div className="tc-card p-5 space-y-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-              Patient Profile (Synthetic)
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                Patient Profile
+              </h2>
+              <button
+                onClick={() => updateSecuritySettings({ maskSensitiveContact: !securitySettings.maskSensitiveContact })}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 hover:bg-teal-50"
+              >
+                {securitySettings.maskSensitiveContact ? 'Reveal Contact' : 'Mask Contact'}
+              </button>
+            </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
               <div>
                 <p className="text-[11px] text-slate-500">Primary Conditions</p>
@@ -151,11 +162,15 @@ export const PatientRecordPage: React.FC = () => {
               </div>
               <div>
                 <p className="text-[11px] text-slate-500">Contact</p>
-                <p className="text-xs font-medium text-slate-700">{activePatient.phone}</p>
+                <p className="text-xs font-medium text-slate-700">
+                  {maskPhoneNumber(activePatient.phone, securitySettings.maskSensitiveContact)}
+                </p>
               </div>
               <div>
                 <p className="text-[11px] text-slate-500">Emergency Contact</p>
-                <p className="text-xs font-medium text-slate-700">{activePatient.emergencyContact}</p>
+                <p className="text-xs font-medium text-slate-700">
+                  {maskPhoneNumber(activePatient.emergencyContact, securitySettings.maskSensitiveContact)}
+                </p>
               </div>
               <div className="col-span-2">
                 <p className="text-[11px] text-slate-500">Address</p>

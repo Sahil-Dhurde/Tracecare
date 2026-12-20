@@ -16,6 +16,8 @@ import { SIMULATED_CONSULTATION_TRANSCRIPT } from '../data/transcripts';
 import {
   Appointment,
   AuditLogEntry,
+  AuthCredential,
+  AuthResult,
   CitationRef,
   ConsentState,
   DeliveryLog,
@@ -23,6 +25,8 @@ import {
   LanguageCode,
   MedicationConflict,
   PatientRecord,
+  SecuritySettings,
+  SessionInfo,
   SoapNote,
   SourceDocument,
   TimelineEvent,
@@ -30,11 +34,67 @@ import {
   UserProfile,
   UserRole,
 } from '../types';
+import {
+  generateOtpCode,
+  generateSalt,
+  generateSessionToken,
+  getDeviceLabel,
+  hashPassword,
+  LOCKOUT_DURATION_MS,
+  MAX_FAILED_ATTEMPTS,
+  seedPasswordDigest,
+  SESSION_TIMEOUT_DEFAULT_MIN,
+} from '../utils/security';
 
-const STORAGE_KEY = 'tracecare_medminds_demo_v2';
+const STORAGE_KEY = 'tracecare_medminds_demo_v3';
+
+function buildSeedCredentials(): AuthCredential[] {
+  return [
+    {
+      userId: 'usr-doc-1',
+      email: 'doctor@tracecare.demo',
+      role: 'doctor',
+      salt: 'tc_salt_doc_01',
+      passwordHash: seedPasswordDigest('Doctor@123', 'tc_salt_doc_01'),
+      hashAlgo: 'seed',
+      twoFactorEnabled: true,
+      failedAttempts: 0,
+      lockedUntil: null,
+      lastPasswordChangeAt: '2026-11-12',
+    },
+    {
+      userId: 'usr-pat-1',
+      email: 'patient@tracecare.demo',
+      role: 'patient',
+      salt: 'tc_salt_pat_01',
+      passwordHash: seedPasswordDigest('Patient@123', 'tc_salt_pat_01'),
+      hashAlgo: 'seed',
+      twoFactorEnabled: false,
+      failedAttempts: 0,
+      lockedUntil: null,
+      lastPasswordChangeAt: '2026-11-28',
+    },
+    {
+      userId: 'usr-adm-1',
+      email: 'admin@tracecare.demo',
+      role: 'admin',
+      salt: 'tc_salt_adm_01',
+      passwordHash: seedPasswordDigest('Admin@123', 'tc_salt_adm_01'),
+      hashAlgo: 'seed',
+      twoFactorEnabled: true,
+      failedAttempts: 0,
+      lockedUntil: null,
+      lastPasswordChangeAt: '2026-12-01',
+    },
+  ];
+}
 
 interface PersistedState {
   currentRole: UserRole | null;
+  activeSession: SessionInfo | null;
+  isSessionLocked: boolean;
+  credentials: AuthCredential[];
+  securitySettings: SecuritySettings;
   activePatientId: string;
   language: LanguageCode;
   users: UserProfile[];
@@ -65,6 +125,15 @@ function nowLabel(): string {
 function buildInitialState(): PersistedState {
   return {
     currentRole: null,
+    activeSession: null,
+    isSessionLocked: false,
+    credentials: buildSeedCredentials(),
+    securitySettings: {
+      idleTimeoutMinutes: SESSION_TIMEOUT_DEFAULT_MIN,
+      require2FA: true,
+      enforceStrictRBAC: true,
+      maskSensitiveContact: true,
+    },
     activePatientId: 'pat-aarav',
     language: 'en',
     users: DEMO_USERS,
@@ -138,6 +207,15 @@ interface TraceCareContextValue extends PersistedState {
   toggleUserStatus: (userId: string) => void;
   addPatient: (input: { name: string; age: number; sex: 'Male' | 'Female'; bloodGroup: string; phone: string; primaryCondition: string; allergy?: string }) => string;
   bookAppointment: (input: { patientId: string; date: string; time: string; type: string; clinician: string; room: string; reason: string }) => void;
+  authenticateCredentials: (email: string, password: string) => Promise<AuthResult>;
+  completeTwoFactorLogin: (userId: string) => void;
+  registerAccount: (input: { name: string; email: string; password: string; role: UserRole }) => Promise<{ ok: boolean; error?: string }>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
+  updateSecuritySettings: (patch: Partial<SecuritySettings>) => void;
+  toggleUserTwoFactor: (userId: string) => void;
+  lockSession: (reason?: string) => void;
+  unlockSession: (password: string) => Promise<{ ok: boolean; error?: string }>;
+  touchSessionActivity: () => void;
 }
 
 const TraceCareContext = createContext<TraceCareContextValue | null>(null);
@@ -169,9 +247,13 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const currentUser = useMemo(() => {
+    if (state.activeSession) {
+      const byId = state.users.find((u) => u.id === state.activeSession?.userId);
+      if (byId) return byId;
+    }
     const role = state.currentRole ?? 'doctor';
     return state.users.find((u) => u.role === role) ?? state.users[0];
-  }, [state.users, state.currentRole]);
+  }, [state.users, state.currentRole, state.activeSession]);
 
   const makeAuditEntry = (
     current: PersistedState,
@@ -210,10 +292,34 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }));
   };
 
+  const createSessionForUser = (user: UserProfile, mfaVerified: boolean): SessionInfo => {
+    const now = Date.now();
+    return {
+      token: generateSessionToken(),
+      userId: user.id,
+      role: user.role,
+      startedAt: now,
+      lastActivityAt: now,
+      expiresAt: now + state.securitySettings.idleTimeoutMinutes * 60_000,
+      deviceLabel: getDeviceLabel(),
+      mfaVerified,
+    };
+  };
+
   const loginAsRole = (role: UserRole) => {
     setState((prev) => {
-      const next = { ...prev, currentRole: role };
       const roleUser = prev.users.find((u) => u.role === role) ?? prev.users[0];
+      const now = Date.now();
+      const session: SessionInfo = {
+        token: generateSessionToken(),
+        userId: roleUser.id,
+        role,
+        startedAt: now,
+        lastActivityAt: now,
+        expiresAt: now + prev.securitySettings.idleTimeoutMinutes * 60_000,
+        deviceLabel: getDeviceLabel(),
+        mfaVerified: false,
+      };
       const entry: AuditLogEntry = {
         id: `aud-${Date.now()}`,
         timestamp: nowLabel(),
@@ -221,18 +327,45 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         role,
         patientId: prev.activePatientId,
         patientName: (prev.patients.find((p) => p.id === prev.activePatientId) ?? prev.patients[0]).name,
-        action: 'Demo Session Sign-In',
-        module: 'Authentication',
-        details: `Signed in as ${role.toUpperCase()} (${roleUser.name}) in synthetic demo mode.`,
+        action: 'Role Session Switched',
+        module: 'Security & Auth',
+        details: `Switched active workspace role to ${role.toUpperCase()} (${roleUser.name}).`,
         severity: 'info',
       };
-      return { ...next, auditLogs: [entry, ...prev.auditLogs] };
+      return {
+        ...prev,
+        currentRole: role,
+        activeSession: session,
+        isSessionLocked: false,
+        auditLogs: [entry, ...prev.auditLogs],
+      };
     });
     showToast(`Signed in as ${role === 'doctor' ? 'Dr. Ananya Deshmukh' : role === 'patient' ? 'Aarav Mehta' : 'Rohan Kulkarni'}`, 'info');
   };
 
   const logout = () => {
-    setState((prev) => ({ ...prev, currentRole: null }));
+    setState((prev) => {
+      const actorUser = prev.users.find((u) => u.id === prev.activeSession?.userId) ?? prev.users.find((u) => u.role === prev.currentRole) ?? prev.users[0];
+      const entry: AuditLogEntry = {
+        id: `aud-${Date.now()}`,
+        timestamp: nowLabel(),
+        actor: actorUser.name,
+        role: prev.currentRole ?? 'doctor',
+        patientId: prev.activePatientId,
+        patientName: (prev.patients.find((p) => p.id === prev.activePatientId) ?? prev.patients[0]).name,
+        action: 'Session Signed Out & Revoked',
+        module: 'Security & Auth',
+        details: 'Active session token cleared from browser storage.',
+        severity: 'info',
+      };
+      return {
+        ...prev,
+        currentRole: null,
+        activeSession: null,
+        isSessionLocked: false,
+        auditLogs: [entry, ...prev.auditLogs],
+      };
+    });
     setSourceViewerCitation(null);
   };
 
@@ -973,6 +1106,333 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     showToast(`Appointment scheduled for ${input.date} at ${input.time}.`, 'success');
   };
 
+  const verifyPasswordMatches = async (cred: AuthCredential, plain: string): Promise<boolean> => {
+    if (cred.hashAlgo === 'seed') {
+      return seedPasswordDigest(plain, cred.salt) === cred.passwordHash;
+    }
+    const hashed = await hashPassword(plain, cred.salt);
+    return hashed === cred.passwordHash;
+  };
+
+  const authenticateCredentials = async (email: string, password: string): Promise<AuthResult> => {
+    const normalized = email.trim().toLowerCase();
+    const cred = state.credentials.find((c) => c.email.toLowerCase() === normalized);
+    if (!cred) {
+      addAuditLog('Failed Login Attempt', 'Security & Auth', `Unknown account email attempted: ${normalized}`, 'warning');
+      return { ok: false, error: 'Invalid email or password.' };
+    }
+
+    const now = Date.now();
+    if (cred.lockedUntil && cred.lockedUntil > now) {
+      const secs = Math.ceil((cred.lockedUntil - now) / 1000);
+      addAuditLog('Blocked Locked Account Login', 'Security & Auth', `Attempted sign-in for locked account ${cred.email}.`, 'warning');
+      return {
+        ok: false,
+        lockedUntil: cred.lockedUntil,
+        error: `Account temporarily locked due to repeated failed attempts. Retry in ${secs}s.`,
+      };
+    }
+
+    const matches = await verifyPasswordMatches(cred, password);
+    if (!matches) {
+      const nextFails = (cred.lockedUntil && cred.lockedUntil <= now ? 0 : cred.failedAttempts) + 1;
+      const shouldLock = nextFails >= MAX_FAILED_ATTEMPTS;
+      const lockedUntil = shouldLock ? now + LOCKOUT_DURATION_MS : null;
+      setState((prev) => ({
+        ...prev,
+        credentials: prev.credentials.map((c) =>
+          c.userId === cred.userId ? { ...c, failedAttempts: nextFails, lockedUntil } : c
+        ),
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            shouldLock ? 'Account Locked (Brute-Force Shield)' : 'Failed Login Attempt',
+            'Security & Auth',
+            shouldLock
+              ? `${cred.email} locked for 60s after ${MAX_FAILED_ATTEMPTS} consecutive failed password attempts.`
+              : `Invalid password for ${cred.email} (attempt ${nextFails}/${MAX_FAILED_ATTEMPTS}).`,
+            'warning'
+          ),
+          ...prev.auditLogs,
+        ],
+      }));
+      return {
+        ok: false,
+        lockedUntil,
+        remainingAttempts: Math.max(MAX_FAILED_ATTEMPTS - nextFails, 0),
+        error: shouldLock
+          ? `Too many failed attempts. Account locked for 60 seconds.`
+          : `Invalid password. ${MAX_FAILED_ATTEMPTS - nextFails} attempt(s) remaining before lockout.`,
+      };
+    }
+
+    // Password OK — upgrade legacy seed hash to Web Crypto SHA-256 transparently
+    let upgradedHash = cred.passwordHash;
+    let upgradedAlgo = cred.hashAlgo;
+    if (cred.hashAlgo === 'seed') {
+      upgradedHash = await hashPassword(password, cred.salt);
+      upgradedAlgo = 'SHA-256';
+    }
+
+    const user = state.users.find((u) => u.id === cred.userId) ?? state.users[0];
+    if (state.securitySettings.require2FA && cred.twoFactorEnabled) {
+      const otpCode = generateOtpCode();
+      setState((prev) => ({
+        ...prev,
+        credentials: prev.credentials.map((c) =>
+          c.userId === cred.userId
+            ? { ...c, failedAttempts: 0, lockedUntil: null, passwordHash: upgradedHash, hashAlgo: upgradedAlgo }
+            : c
+        ),
+        auditLogs: [
+          makeAuditEntry(prev, '2FA Challenge Issued', 'Security & Auth', `6-digit OTP challenge generated for ${cred.email}.`, 'info'),
+          ...prev.auditLogs,
+        ],
+      }));
+      return { ok: true, role: user.role, requires2FA: true, pendingUserId: user.id, otpCode };
+    }
+
+    const session = createSessionForUser(user, false);
+    setState((prev) => ({
+      ...prev,
+      currentRole: user.role,
+      activeSession: session,
+      isSessionLocked: false,
+      credentials: prev.credentials.map((c) =>
+        c.userId === cred.userId
+          ? { ...c, failedAttempts: 0, lockedUntil: null, lastLoginAt: nowLabel(), passwordHash: upgradedHash, hashAlgo: upgradedAlgo }
+          : c
+      ),
+      auditLogs: [
+        makeAuditEntry(prev, 'Authenticated Sign-In', 'Security & Auth', `${user.name} (${user.role.toUpperCase()}) signed in with password.`, 'success'),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast(`Welcome back, ${user.name}.`, 'success');
+    return { ok: true, role: user.role, requires2FA: false };
+  };
+
+  const completeTwoFactorLogin = (userId: string) => {
+    setState((prev) => {
+      const user = prev.users.find((u) => u.id === userId) ?? prev.users[0];
+      const now = Date.now();
+      const session: SessionInfo = {
+        token: generateSessionToken(),
+        userId: user.id,
+        role: user.role,
+        startedAt: now,
+        lastActivityAt: now,
+        expiresAt: now + prev.securitySettings.idleTimeoutMinutes * 60_000,
+        deviceLabel: getDeviceLabel(),
+        mfaVerified: true,
+      };
+      return {
+        ...prev,
+        currentRole: user.role,
+        activeSession: session,
+        isSessionLocked: false,
+        credentials: prev.credentials.map((c) =>
+          c.userId === user.id ? { ...c, lastLoginAt: nowLabel() } : c
+        ),
+        auditLogs: [
+          makeAuditEntry(prev, '2FA Verified & Sign-In Complete', 'Security & Auth', `${user.name} passed 6-digit OTP verification.`, 'success'),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Two-factor authentication verified.', 'success');
+  };
+
+  const registerAccount = async (input: {
+    name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const email = input.email.trim().toLowerCase();
+    if (state.credentials.some((c) => c.email.toLowerCase() === email)) {
+      return { ok: false, error: 'An account with this email already exists.' };
+    }
+    const salt = generateSalt(12);
+    const passwordHash = await hashPassword(input.password, salt);
+    const userId = `usr-${Date.now()}`;
+    const initials = input.name
+      .trim()
+      .split(/\s+/)
+      .map((w) => w[0]?.toUpperCase() ?? '')
+      .join('')
+      .slice(0, 2) || 'TC';
+    const newUser: UserProfile = {
+      id: userId,
+      name: input.name.trim(),
+      role: input.role,
+      title: input.role === 'doctor' ? 'Attending Physician' : input.role === 'admin' ? 'Clinic Administrator' : 'Registered Patient',
+      email,
+      department: input.role === 'doctor' ? 'Internal Medicine' : input.role === 'admin' ? 'Operations & Security' : 'Patient Portal',
+      avatarInitials: initials,
+      status: 'Active',
+    };
+    const newCred: AuthCredential = {
+      userId,
+      email,
+      role: input.role,
+      salt,
+      passwordHash,
+      hashAlgo: 'SHA-256',
+      twoFactorEnabled: input.role !== 'patient',
+      failedAttempts: 0,
+      lockedUntil: null,
+      lastLoginAt: nowLabel(),
+      lastPasswordChangeAt: '2026-12-20',
+    };
+    const now = Date.now();
+    const session: SessionInfo = {
+      token: generateSessionToken(),
+      userId,
+      role: input.role,
+      startedAt: now,
+      lastActivityAt: now,
+      expiresAt: now + state.securitySettings.idleTimeoutMinutes * 60_000,
+      deviceLabel: getDeviceLabel(),
+      mfaVerified: false,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      users: [newUser, ...prev.users],
+      credentials: [newCred, ...prev.credentials],
+      currentRole: input.role,
+      activeSession: session,
+      isSessionLocked: false,
+      auditLogs: [
+        makeAuditEntry(prev, 'New Account Registered', 'Security & Auth', `Registered ${newUser.name} (${input.role}) with salted SHA-256 password hash.`, 'success'),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast(`Account created for ${newUser.name}.`, 'success');
+    return { ok: true };
+  };
+
+  const changePassword = async (currentPassword: string, newPassword: string): Promise<{ ok: boolean; error?: string }> => {
+    const userId = state.activeSession?.userId ?? currentUser.id;
+    const cred = state.credentials.find((c) => c.userId === userId);
+    if (!cred) return { ok: false, error: 'Credential record not found for current user.' };
+    const matches = await verifyPasswordMatches(cred, currentPassword);
+    if (!matches) {
+      addAuditLog('Password Change Denied', 'Security Center', `Incorrect current password entered for ${cred.email}.`, 'warning');
+      return { ok: false, error: 'Current password is incorrect.' };
+    }
+    const newSalt = generateSalt(12);
+    const newHash = await hashPassword(newPassword, newSalt);
+    setState((prev) => ({
+      ...prev,
+      credentials: prev.credentials.map((c) =>
+        c.userId === userId
+          ? { ...c, salt: newSalt, passwordHash: newHash, hashAlgo: 'SHA-256', lastPasswordChangeAt: '2026-12-20' }
+          : c
+      ),
+      auditLogs: [
+        makeAuditEntry(prev, 'Password Changed', 'Security Center', `Re-hashed password for ${cred.email} with fresh random salt (SHA-256).`, 'success'),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast('Password updated and re-hashed with a fresh salt.', 'success');
+    return { ok: true };
+  };
+
+  const updateSecuritySettings = (patch: Partial<SecuritySettings>) => {
+    setState((prev) => {
+      const nextSettings = { ...prev.securitySettings, ...patch };
+      const now = Date.now();
+      const updatedSession = prev.activeSession
+        ? { ...prev.activeSession, expiresAt: now + nextSettings.idleTimeoutMinutes * 60_000 }
+        : null;
+      return {
+        ...prev,
+        securitySettings: nextSettings,
+        activeSession: updatedSession,
+        auditLogs: [
+          makeAuditEntry(prev, 'Security Policy Updated', 'Security Center', `Updated settings: ${Object.keys(patch).join(', ')}.`, 'info'),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Security policy updated & logged.', 'success');
+  };
+
+  const toggleUserTwoFactor = (userId: string) => {
+    setState((prev) => {
+      const target = prev.credentials.find((c) => c.userId === userId);
+      const nextVal = target ? !target.twoFactorEnabled : true;
+      return {
+        ...prev,
+        credentials: prev.credentials.map((c) =>
+          c.userId === userId ? { ...c, twoFactorEnabled: nextVal } : c
+        ),
+        auditLogs: [
+          makeAuditEntry(prev, `2FA ${nextVal ? 'Enabled' : 'Disabled'}`, 'Security Center', `Updated 2FA requirement for ${target?.email ?? userId}.`, nextVal ? 'success' : 'warning'),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Two-factor authentication setting saved.', 'info');
+  };
+
+  const lockSession = (reason = 'Manual lock') => {
+    setState((prev) => ({
+      ...prev,
+      isSessionLocked: true,
+      auditLogs: [
+        makeAuditEntry(prev, 'Session Screen Locked', 'Security & Auth', `Workspace locked (${reason}).`, 'info'),
+        ...prev.auditLogs,
+      ],
+    }));
+  };
+
+  const unlockSession = async (password: string): Promise<{ ok: boolean; error?: string }> => {
+    const userId = state.activeSession?.userId ?? currentUser.id;
+    const cred = state.credentials.find((c) => c.userId === userId);
+    if (!cred) {
+      setState((prev) => ({ ...prev, isSessionLocked: false }));
+      return { ok: true };
+    }
+    const matches = await verifyPasswordMatches(cred, password);
+    if (!matches) {
+      addAuditLog('Session Unlock Failed', 'Security & Auth', `Invalid unlock password for ${cred.email}.`, 'warning');
+      return { ok: false, error: 'Incorrect password. Try again or sign out.' };
+    }
+    const now = Date.now();
+    setState((prev) => ({
+      ...prev,
+      isSessionLocked: false,
+      activeSession: prev.activeSession
+        ? { ...prev.activeSession, lastActivityAt: now, expiresAt: now + prev.securitySettings.idleTimeoutMinutes * 60_000 }
+        : null,
+      auditLogs: [
+        makeAuditEntry(prev, 'Session Unlocked', 'Security & Auth', `${cred.email} resumed active session.`, 'success'),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast('Session unlocked.', 'success');
+    return { ok: true };
+  };
+
+  const touchSessionActivity = () => {
+    const now = Date.now();
+    setState((prev) => {
+      if (!prev.activeSession || prev.isSessionLocked) return prev;
+      if (now - prev.activeSession.lastActivityAt < 15_000) return prev;
+      return {
+        ...prev,
+        activeSession: {
+          ...prev.activeSession,
+          lastActivityAt: now,
+          expiresAt: now + prev.securitySettings.idleTimeoutMinutes * 60_000,
+        },
+      };
+    });
+  };
+
   return (
     <TraceCareContext.Provider
       value={{
@@ -1009,6 +1469,15 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         toggleUserStatus,
         addPatient,
         bookAppointment,
+        authenticateCredentials,
+        completeTwoFactorLogin,
+        registerAccount,
+        changePassword,
+        updateSecuritySettings,
+        toggleUserTwoFactor,
+        lockSession,
+        unlockSession,
+        touchSessionActivity,
       }}
     >
       {children}

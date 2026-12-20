@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   FileHeart,
   LayoutDashboard,
+  LockKeyhole,
   MessageSquareText,
   Mic,
   ShieldCheck,
@@ -58,6 +59,7 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
     },
     { to: '/progress', label: 'Health Progress', icon: TrendingUp },
     { to: '/admin', label: 'Admin & Audit', icon: ShieldCheck },
+    { to: '/security', label: 'Security Center', icon: LockKeyhole },
   ];
 
   const renderGroup = (title: string, items: NavItem[]) => (
@@ -150,8 +152,8 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         </div>
         {currentRole === 'patient' ? (
           <>
-            {renderGroup('Patient Experience', [careNav[0], careNav[1], careNav[2]])}
-            {renderGroup('Clinical Views', [clinicalNav[1], clinicalNav[2], clinicalNav[6], careNav[3]])}
+            {renderGroup('Patient Experience', [careNav[0], careNav[1], careNav[2], careNav[4]])}
+            {renderGroup('Shared Views', [clinicalNav[1], clinicalNav[2]])}
           </>
         ) : (
           <>

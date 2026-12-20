@@ -8,6 +8,7 @@ import {
   FileHeart,
   FileText,
   LayoutDashboard,
+  LockKeyhole,
   MessageSquareText,
   Mic,
   Search,
@@ -49,6 +50,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
       { label: 'Follow-Up Reminders', hint: 'Dual-gate delivery', to: '/reminders', icon: BellRing },
       { label: 'Health Progress', hint: 'Trends & adherence charts', to: '/progress', icon: TrendingUp },
       { label: 'Admin & Audit', hint: 'Compliance & queue', to: '/admin', icon: ShieldCheck },
+      { label: 'Security Center', hint: '2FA, sessions, RBAC & password', to: '/security', icon: LockKeyhole },
     ],
     []
   );

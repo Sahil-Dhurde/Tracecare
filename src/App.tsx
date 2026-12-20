@@ -14,6 +14,8 @@ import { PatientPortalPage } from './pages/PatientPortalPage';
 import { FollowUpRemindersPage } from './pages/FollowUpRemindersPage';
 import { HealthProgressPage } from './pages/HealthProgressPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { SecurityCenterPage } from './pages/SecurityCenterPage';
+import { RoleGuard } from './components/RoleGuard';
 
 const App: React.FC = () => {
   const { currentRole, activePatientId } = useTraceCare();
@@ -48,14 +50,43 @@ const App: React.FC = () => {
               <Route path="/records" element={<Navigate to={`/patients/${activePatientId}`} replace />} />
               <Route path="/patients/:id" element={<PatientRecordPage />} />
               <Route path="/summary" element={<AiSummaryPage />} />
-              <Route path="/consultation" element={<ConsultationMemoryPage />} />
-              <Route path="/soap" element={<SoapNotesPage />} />
+              <Route
+                path="/consultation"
+                element={
+                  <RoleGuard allowedRoles={['doctor', 'admin']} featureName="Consultation Memory">
+                    <ConsultationMemoryPage />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/soap"
+                element={
+                  <RoleGuard allowedRoles={['doctor', 'admin']} featureName="SOAP Notes & Sign-Off">
+                    <SoapNotesPage />
+                  </RoleGuard>
+                }
+              />
               <Route path="/ask" element={<AskRecordPage />} />
-              <Route path="/safety" element={<SafetyConflictsPage />} />
+              <Route
+                path="/safety"
+                element={
+                  <RoleGuard allowedRoles={['doctor', 'admin']} featureName="Safety & Conflict Verification">
+                    <SafetyConflictsPage />
+                  </RoleGuard>
+                }
+              />
               <Route path="/portal" element={<PatientPortalPage />} />
               <Route path="/reminders" element={<FollowUpRemindersPage />} />
               <Route path="/progress" element={<HealthProgressPage />} />
-              <Route path="/admin" element={<AdminDashboardPage />} />
+              <Route
+                path="/admin"
+                element={
+                  <RoleGuard allowedRoles={['admin', 'doctor']} featureName="Admin & Audit Dashboard">
+                    <AdminDashboardPage />
+                  </RoleGuard>
+                }
+              />
+              <Route path="/security" element={<SecurityCenterPage />} />
               <Route
                 path="*"
                 element={

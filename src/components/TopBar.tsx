@@ -5,6 +5,7 @@ import {
   Bell,
   BellRing,
   ClipboardCheck,
+  Lock,
   LogOut,
   Menu,
   RotateCcw,
@@ -28,6 +29,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileNav, onOpenCommand }
     setActivePatientId,
     loginAsRole,
     logout,
+    lockSession,
     resetDemoData,
     conflicts,
     soapNotes,
@@ -180,6 +182,14 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileNav, onOpenCommand }
             </>
           )}
         </div>
+
+        <button
+          onClick={() => lockSession('Manual lock from TopBar')}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm hover:border-teal-300 hover:text-teal-700 transition-all"
+          title="Lock session screen"
+        >
+          <Lock className="h-4 w-4" />
+        </button>
 
         <button
           onClick={resetDemoData}

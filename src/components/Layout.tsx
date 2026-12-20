@@ -5,13 +5,36 @@ import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { SourceViewerModal } from './SourceViewerModal';
 import { CommandPalette } from './CommandPalette';
+import { SessionLockModal } from './SessionLockModal';
 import { useTraceCare } from '../context/TraceCareContext';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const { toast } = useTraceCare();
+  const { toast, activeSession, isSessionLocked, lockSession, touchSessionActivity } = useTraceCare();
   const location = useLocation();
+
+  useEffect(() => {
+    const onActivity = () => touchSessionActivity();
+    window.addEventListener('mousemove', onActivity, { passive: true });
+    window.addEventListener('click', onActivity, { passive: true });
+    window.addEventListener('keydown', onActivity, { passive: true });
+    return () => {
+      window.removeEventListener('mousemove', onActivity);
+      window.removeEventListener('click', onActivity);
+      window.removeEventListener('keydown', onActivity);
+    };
+  }, [touchSessionActivity]);
+
+  useEffect(() => {
+    if (!activeSession || isSessionLocked) return;
+    const id = window.setInterval(() => {
+      if (Date.now() >= activeSession.expiresAt) {
+        lockSession('Inactivity timeout reached');
+      }
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [activeSession, isSessionLocked, lockSession]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -61,6 +84,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
       <SourceViewerModal />
       <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
+      <SessionLockModal />
 
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-2xl border border-slate-700/60 bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-[0_20px_45px_-12px_rgba(15,23,42,0.5)] tc-fade-up no-print">
