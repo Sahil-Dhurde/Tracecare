@@ -1,0 +1,304 @@
+export type UserRole = 'doctor' | 'patient' | 'admin';
+
+export type LanguageCode = 'en' | 'hi' | 'mr';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  role: UserRole;
+  title: string;
+  email: string;
+  department: string;
+  avatarInitials: string;
+  status: 'Active' | 'Inactive';
+}
+
+export interface Allergy {
+  id: string;
+  substance: string;
+  reaction: string;
+  severity: 'Severe' | 'Moderate' | 'Mild';
+  recordedDate: string;
+  sourceId: string;
+  citationLabel: string;
+  highlightSnippet?: string;
+}
+
+export interface Medication {
+  id: string;
+  name: string;
+  dosage: string;
+  frequency: string;
+  route: string;
+  status: 'Active' | 'Conflict' | 'Verified' | 'Discontinued';
+  startedDate: string;
+  prescriber: string;
+  sourceId: string;
+  citationLabel: string;
+  highlightSnippet?: string;
+  adherenceTakenToday?: boolean;
+}
+
+export interface SourceDocument {
+  id: string;
+  patientId: string;
+  title: string;
+  type: 'Visit Note' | 'Lab Report' | 'Discharge Summary' | 'Prescription' | 'Transcript' | 'Uploaded Report';
+  date: string;
+  author: string;
+  facility: string;
+  pages: number;
+  verified: boolean;
+  fullText: Array<{
+    pageOrTime: string;
+    heading: string;
+    content: string;
+    highlightTokens?: string[];
+  }>;
+}
+
+export interface CitationRef {
+  sourceId: string;
+  label: string;
+  pageOrTime: string;
+  highlightSnippet: string;
+}
+
+export interface ClinicalFactItem {
+  id: string;
+  category: 'overview' | 'history' | 'change' | 'medication' | 'followup';
+  label?: string;
+  text: string;
+  trend?: 'improved' | 'worsened' | 'stable' | 'new';
+  previousValue?: string;
+  currentValue?: string;
+  citation: CitationRef;
+}
+
+export interface TimelineEvent {
+  id: string;
+  patientId: string;
+  date: string;
+  time: string;
+  type: 'visit' | 'lab' | 'prescription' | 'upload' | 'alert' | 'reminder' | 'intake';
+  title: string;
+  summary: string;
+  actor: string;
+  sourceId?: string;
+  citationLabel?: string;
+  highlightSnippet?: string;
+}
+
+export interface PreviousConsultation {
+  id: string;
+  patientId: string;
+  date: string;
+  clinician: string;
+  department: string;
+  chiefComplaint: string;
+  summary: string;
+  sourceId: string;
+  citationLabel: string;
+  highlightSnippet: string;
+}
+
+export interface Appointment {
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string;
+  date: string;
+  time: string;
+  type: string;
+  clinician: string;
+  room: string;
+  status: 'Checked In' | 'In Consultation' | 'Scheduled' | 'Completed' | 'Pending Review';
+  reason: string;
+}
+
+export interface HealthMeasurement {
+  date: string;
+  label: string;
+  hba1c: number;
+  fastingGlucose: number;
+  systolicBp: number;
+  diastolicBp: number;
+  weightKg: number;
+  isForecast?: boolean;
+  forecastGlucose?: number;
+  forecastLower?: number;
+  forecastUpper?: number;
+}
+
+export interface PatientRecord {
+  id: string;
+  mrn: string;
+  name: string;
+  age: number;
+  sex: 'Male' | 'Female';
+  bloodGroup: string;
+  phone: string;
+  email: string;
+  address: string;
+  emergencyContact: string;
+  primaryPhysician: string;
+  primaryConditions: string[];
+  lastVisitDate: string;
+  nextVisitDate: string;
+  avatarInitials: string;
+  riskLevel: 'Moderate' | 'Low' | 'Elevated';
+  allergies: Allergy[];
+  medications: Medication[];
+  previousConsultations: PreviousConsultation[];
+  measurements: HealthMeasurement[];
+  adherenceSeries: Array<{ day: string; percent: number; taken: number; scheduled: number }>;
+  adherenceChecklist: Array<{ id: string; label: string; schedule: string; taken: boolean }>;
+  summaryFacts: ClinicalFactItem[];
+  careInstructions: Array<{
+    id: string;
+    title: string;
+    detail: string;
+    approvedBy: string;
+    approvedAt: string;
+    requiresSoapApproval?: boolean;
+  }>;
+  intakeSubmissions: Array<{
+    id: string;
+    date: string;
+    chiefComplaint: string;
+    symptoms: string;
+    duration: string;
+    feeling: string;
+    method: 'Voice (Simulated)' | 'Form';
+  }>;
+}
+
+export interface TranscriptLine {
+  id: string;
+  timestamp: string;
+  speaker: 'Doctor' | 'Patient';
+  speakerName: string;
+  text: Record<LanguageCode, string>;
+  tag?: 'Symptom' | 'Medication' | 'Allergy' | 'Plan' | 'Safety';
+  bookmarked?: boolean;
+}
+
+export interface SoapHistoryEntry {
+  version: number;
+  status: SoapNote['status'];
+  timestamp: string;
+  actor: string;
+  note: string;
+}
+
+export interface SoapNote {
+  id: string;
+  patientId: string;
+  patientName: string;
+  visitDate: string;
+  status: 'Not Generated' | 'Draft' | 'Pending Review' | 'Approved' | 'Rejected';
+  subjective: string;
+  objective: string;
+  assessment: string;
+  plan: string;
+  citations: CitationRef[];
+  generatedAt?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectionReason?: string;
+  version: number;
+  history?: SoapHistoryEntry[];
+}
+
+export interface MedicationConflict {
+  id: string;
+  patientId: string;
+  patientName: string;
+  medicationName: string;
+  severity: 'High' | 'Moderate';
+  summary: string;
+  sourceA: {
+    documentTitle: string;
+    date: string;
+    entryText: string;
+    contextExcerpt: string;
+    citation: CitationRef;
+  };
+  sourceB: {
+    documentTitle: string;
+    date: string;
+    entryText: string;
+    contextExcerpt: string;
+    citation: CitationRef;
+  };
+  clinicalRiskNote: string;
+  status:
+    | 'Needs Doctor Verification'
+    | 'Verified — Reconciliation Pending'
+    | 'Clinic Record Confirmed'
+    | 'Flagged for Pharmacist Callback'
+    | 'Dismissed';
+  verifiedBy?: string;
+  verifiedAt?: string;
+  verificationNote?: string;
+}
+
+export interface FollowUpReminder {
+  id: string;
+  patientId: string;
+  patientName: string;
+  category: 'Appointment' | 'Laboratory Test' | 'Medicine Schedule' | 'Prescription Renewal';
+  title: string;
+  scheduledFor: string;
+  channel: 'Simulated SMS' | 'Simulated In-App' | 'Simulated Email';
+  doctorApproved: boolean;
+  doctorApprovedAt?: string;
+  patientConfirmed: boolean;
+  patientConfirmedAt?: string;
+  deliveryStatus: 'Awaiting Approvals' | 'Ready to Queue' | 'Queued (Simulated)' | 'Delivered (Simulated)';
+  lastActionNote: string;
+}
+
+export interface DeliveryLog {
+  id: string;
+  reminderId: string;
+  patientName: string;
+  category: FollowUpReminder['category'];
+  channel: FollowUpReminder['channel'];
+  messagePreview: string;
+  sentAt: string;
+  status: 'Delivered (Simulated)' | 'Queued (Simulated)';
+}
+
+export interface ConsentState {
+  patientId: string;
+  patientName: string;
+  recordingConsent: boolean;
+  aiSummaryConsent: boolean;
+  reminderConsent: boolean;
+  crossDocSafetyConsent: boolean;
+  updatedAt: string;
+  method: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  actor: string;
+  role: UserRole | 'System';
+  patientId: string;
+  patientName: string;
+  action: string;
+  module: string;
+  details: string;
+  severity: 'info' | 'warning' | 'success';
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: 'user' | 'assistant';
+  text: string;
+  timestamp: string;
+  citations?: CitationRef[];
+  insufficientEvidence?: boolean;
+}
