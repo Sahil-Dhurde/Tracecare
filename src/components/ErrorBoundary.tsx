@@ -15,6 +15,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
 
   handleReset = () => {
     try {
+      localStorage.removeItem('tracecare_workspace_v5');
       localStorage.removeItem('tracecare_workspace_v4');
       localStorage.removeItem('tracecare_medminds_demo_v3');
     } catch {

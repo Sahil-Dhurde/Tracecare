@@ -6,11 +6,13 @@ import { TopBar } from './TopBar';
 import { SourceViewerModal } from './SourceViewerModal';
 import { CommandPalette } from './CommandPalette';
 import { SessionLockModal } from './SessionLockModal';
+import { HackathonTourDrawer } from './HackathonTourDrawer';
 import { useTraceCare } from '../context/TraceCareContext';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const { toast, activeSession, isSessionLocked, lockSession, touchSessionActivity } = useTraceCare();
   const location = useLocation();
 
@@ -74,6 +76,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <TopBar
           onOpenMobileNav={() => setMobileOpen(true)}
           onOpenCommand={() => setCommandOpen(true)}
+          onOpenTour={() => setTourOpen(true)}
         />
         <main className="flex-1 overflow-y-auto px-4 py-5 lg:px-6">
           <div key={location.pathname} className="mx-auto max-w-[1440px] space-y-5 pb-8 tc-fade-up">
@@ -84,6 +87,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
       <SourceViewerModal />
       <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
+      <HackathonTourDrawer open={tourOpen} onClose={() => setTourOpen(false)} />
       <SessionLockModal />
 
       {toast && (

@@ -46,7 +46,14 @@ const App: React.FC = () => {
                   />
                 }
               />
-              <Route path="/doctor" element={<DoctorDashboard />} />
+              <Route
+                path="/doctor"
+                element={
+                  <RoleGuard allowedRoles={['doctor', 'admin']} featureName="Doctor Dashboard">
+                    <DoctorDashboard />
+                  </RoleGuard>
+                }
+              />
               <Route path="/records" element={<Navigate to={`/patients/${activePatientId}`} replace />} />
               <Route path="/patients/:id" element={<PatientRecordPage />} />
               <Route path="/summary" element={<AiSummaryPage />} />

@@ -23,7 +23,10 @@ import {
   DeliveryLog,
   FollowUpReminder,
   LanguageCode,
+  LoginHistoryEntry,
+  Medication,
   MedicationConflict,
+  Allergy,
   PatientRecord,
   SecuritySettings,
   SessionInfo,
@@ -35,18 +38,21 @@ import {
   UserRole,
 } from '../types';
 import {
+  formatCurrentTimestamp,
   generateOtpCode,
   generateSalt,
   generateSessionToken,
   getDeviceLabel,
-  hashPassword,
+  hashPasswordPbkdf2,
+  hashPasswordSha256,
   LOCKOUT_DURATION_MS,
   MAX_FAILED_ATTEMPTS,
   seedPasswordDigest,
   SESSION_TIMEOUT_DEFAULT_MIN,
+  timingSafeEqual,
 } from '../utils/security';
 
-const STORAGE_KEY = 'tracecare_workspace_v4';
+const STORAGE_KEY = 'tracecare_workspace_v5';
 
 function buildSeedCredentials(): AuthCredential[] {
   return [
@@ -109,6 +115,7 @@ interface PersistedState {
   deliveryLogs: DeliveryLog[];
   consents: Record<string, ConsentState>;
   auditLogs: AuditLogEntry[];
+  loginHistory: LoginHistoryEntry[];
   summaryGeneratedAt: Record<string, string>;
   confirmedAppointmentIds: string[];
 }
@@ -148,6 +155,28 @@ function buildInitialState(): PersistedState {
     deliveryLogs: SEED_DELIVERY_LOGS,
     consents: SEED_CONSENTS,
     auditLogs: SEED_AUDIT_LOGS,
+    loginHistory: [
+      {
+        id: 'lh-1',
+        userId: 'usr-doc-1',
+        email: 'doctor@tracecare.demo',
+        role: 'doctor',
+        deviceLabel: 'Chrome · Windows',
+        timestamp: '2026-12-20 08:55 AM',
+        method: 'Password + 2FA',
+        status: 'Success',
+      },
+      {
+        id: 'lh-2',
+        userId: 'usr-adm-1',
+        email: 'admin@tracecare.demo',
+        role: 'admin',
+        deviceLabel: 'Edge · Windows',
+        timestamp: '2026-12-19 04:05 PM',
+        method: 'Password + 2FA',
+        status: 'Success',
+      },
+    ],
     summaryGeneratedAt: { 'pat-aarav': '2026-12-20 10:40 AM', 'pat-meera': '2026-11-18 11:25 AM' },
     confirmedAppointmentIds: [],
   };
@@ -195,7 +224,11 @@ interface TraceCareContextValue extends PersistedState {
   saveSoapNote: (note: SoapNote, actionLabel?: string, severity?: AuditLogEntry['severity']) => void;
   verifyConflict: (conflictId: string, status: MedicationConflict['status'], note: string) => void;
   toggleAdherenceDose: (patientId: string, checklistId: string) => void;
-  submitPatientIntake: (patientId: string, intake: { chiefComplaint: string; symptoms: string; duration: string; feeling: string; method: 'Voice (Simulated)' | 'Form' }) => void;
+  submitPatientIntake: (patientId: string, intake: { chiefComplaint: string; symptoms: string; duration: string; feeling: string; method: 'Voice (Live)' | 'Voice (Simulated)' | 'Form' }) => void;
+  addAllergy: (patientId: string, input: { substance: string; reaction: string; severity: Allergy['severity'] }) => void;
+  removeAllergy: (patientId: string, allergyId: string) => void;
+  addMedication: (patientId: string, input: { name: string; dosage: string; frequency: string; route: string }) => void;
+  updateMedicationStatus: (patientId: string, medId: string, status: Medication['status']) => void;
   uploadMockReport: (patientId: string, title: string, reportType: SourceDocument['type'], summaryText: string) => void;
   confirmAppointmentByPatient: (appointmentId: string) => void;
   updateAppointmentStatus: (appointmentId: string, status: Appointment['status']) => void;
@@ -210,6 +243,8 @@ interface TraceCareContextValue extends PersistedState {
   authenticateCredentials: (email: string, password: string) => Promise<AuthResult>;
   completeTwoFactorLogin: (userId: string) => void;
   registerAccount: (input: { name: string; email: string; password: string; role: UserRole }) => Promise<{ ok: boolean; error?: string }>;
+  requestPasswordResetOtp: (email: string) => { ok: boolean; otpCode?: string; email?: string; error?: string };
+  completePasswordReset: (email: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   updateSecuritySettings: (patch: Partial<SecuritySettings>) => void;
   toggleUserTwoFactor: (userId: string) => void;
@@ -663,7 +698,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const submitPatientIntake = (
     patientId: string,
-    intake: { chiefComplaint: string; symptoms: string; duration: string; feeling: string; method: 'Voice (Simulated)' | 'Form' }
+    intake: { chiefComplaint: string; symptoms: string; duration: string; feeling: string; method: 'Voice (Live)' | 'Voice (Simulated)' | 'Form' }
   ) => {
     const ts = nowLabel();
     setState((prev) => {
@@ -1129,11 +1164,32 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const verifyPasswordMatches = async (cred: AuthCredential, plain: string): Promise<boolean> => {
     if (cred.hashAlgo === 'seed') {
-      return seedPasswordDigest(plain, cred.salt) === cred.passwordHash;
+      return timingSafeEqual(seedPasswordDigest(plain, cred.salt), cred.passwordHash);
     }
-    const hashed = await hashPassword(plain, cred.salt);
-    return hashed === cred.passwordHash;
+    if (cred.hashAlgo === 'PBKDF2') {
+      const derived = await hashPasswordPbkdf2(plain, cred.salt);
+      return timingSafeEqual(derived.hash, cred.passwordHash);
+    }
+    const sha = await hashPasswordSha256(plain, cred.salt);
+    return timingSafeEqual(sha, cred.passwordHash);
   };
+
+  const makeLoginEntry = (
+    userId: string,
+    email: string,
+    role: UserRole,
+    method: LoginHistoryEntry['method'],
+    status: LoginHistoryEntry['status']
+  ): LoginHistoryEntry => ({
+    id: `lh-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    userId,
+    email,
+    role,
+    deviceLabel: getDeviceLabel(),
+    timestamp: formatCurrentTimestamp(),
+    method,
+    status,
+  });
 
   const authenticateCredentials = async (email: string, password: string): Promise<AuthResult> => {
     const normalized = email.trim().toLowerCase();
@@ -1141,6 +1197,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!cred) {
       setState((prev) => ({
         ...prev,
+        loginHistory: [makeLoginEntry('unknown', normalized, 'patient', 'Password', 'Failed'), ...prev.loginHistory].slice(0, 30),
         auditLogs: [
           makeAuditEntry(prev, 'Failed Login Attempt', 'Security & Auth', `Unknown account email attempted: ${normalized}`, 'warning', undefined, { name: 'Auth Gateway', role: 'System' }),
           ...prev.auditLogs,
@@ -1153,6 +1210,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (user.status === 'Inactive') {
       setState((prev) => ({
         ...prev,
+        loginHistory: [makeLoginEntry(user.id, cred.email, user.role, 'Password', 'Failed'), ...prev.loginHistory].slice(0, 30),
         auditLogs: [
           makeAuditEntry(prev, 'Blocked Inactive Account Login', 'Security & Auth', `Deactivated account attempted sign-in: ${cred.email}.`, 'warning', undefined, { name: user.name, role: user.role }),
           ...prev.auditLogs,
@@ -1166,6 +1224,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const secs = Math.ceil((cred.lockedUntil - now) / 1000);
       setState((prev) => ({
         ...prev,
+        loginHistory: [makeLoginEntry(user.id, cred.email, user.role, 'Password', 'Locked'), ...prev.loginHistory].slice(0, 30),
         auditLogs: [
           makeAuditEntry(prev, 'Blocked Locked Account Login', 'Security & Auth', `Attempted sign-in for locked account ${cred.email}.`, 'warning', undefined, { name: user.name, role: user.role }),
           ...prev.auditLogs,
@@ -1185,6 +1244,10 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const lockedUntil = shouldLock ? now + LOCKOUT_DURATION_MS : null;
       setState((prev) => ({
         ...prev,
+        loginHistory: [
+          makeLoginEntry(user.id, cred.email, user.role, 'Password', shouldLock ? 'Locked' : 'Failed'),
+          ...prev.loginHistory,
+        ].slice(0, 30),
         credentials: prev.credentials.map((c) =>
           c.userId === cred.userId ? { ...c, failedAttempts: nextFails, lockedUntil } : c
         ),
@@ -1213,12 +1276,15 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
     }
 
-    // Password OK — upgrade legacy seed hash to Web Crypto SHA-256 transparently
+    // Password OK — transparently upgrade legacy seed/SHA-256 digests to PBKDF2-SHA256 (100k iterations)
+    let upgradedSalt = cred.salt;
     let upgradedHash = cred.passwordHash;
     let upgradedAlgo = cred.hashAlgo;
-    if (cred.hashAlgo === 'seed') {
-      upgradedHash = await hashPassword(password, cred.salt);
-      upgradedAlgo = 'SHA-256';
+    if (cred.hashAlgo !== 'PBKDF2') {
+      upgradedSalt = generateSalt(16);
+      const derived = await hashPasswordPbkdf2(password, upgradedSalt);
+      upgradedHash = derived.hash;
+      upgradedAlgo = derived.algo;
     }
 
     if (state.securitySettings.require2FA && cred.twoFactorEnabled) {
@@ -1227,11 +1293,11 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ...prev,
         credentials: prev.credentials.map((c) =>
           c.userId === cred.userId
-            ? { ...c, failedAttempts: 0, lockedUntil: null, passwordHash: upgradedHash, hashAlgo: upgradedAlgo }
+            ? { ...c, salt: upgradedSalt, failedAttempts: 0, lockedUntil: null, passwordHash: upgradedHash, hashAlgo: upgradedAlgo }
             : c
         ),
         auditLogs: [
-          makeAuditEntry(prev, '2FA Challenge Issued', 'Security & Auth', `6-digit OTP challenge generated for ${cred.email}.`, 'info', undefined, { name: user.name, role: user.role }),
+          makeAuditEntry(prev, '2FA Challenge Issued', 'Security & Auth', `6-digit OTP challenge generated for ${cred.email}. Hash: ${upgradedAlgo}.`, 'info', undefined, { name: user.name, role: user.role }),
           ...prev.auditLogs,
         ],
       }));
@@ -1239,18 +1305,20 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     const session = createSessionForUser(user, false);
+    const ts = formatCurrentTimestamp();
     setState((prev) => ({
       ...prev,
       currentRole: user.role,
       activeSession: session,
       isSessionLocked: false,
+      loginHistory: [makeLoginEntry(user.id, cred.email, user.role, 'Password', 'Success'), ...prev.loginHistory].slice(0, 30),
       credentials: prev.credentials.map((c) =>
         c.userId === cred.userId
-          ? { ...c, failedAttempts: 0, lockedUntil: null, lastLoginAt: nowLabel(), passwordHash: upgradedHash, hashAlgo: upgradedAlgo }
+          ? { ...c, salt: upgradedSalt, failedAttempts: 0, lockedUntil: null, lastLoginAt: ts, passwordHash: upgradedHash, hashAlgo: upgradedAlgo }
           : c
       ),
       auditLogs: [
-        makeAuditEntry(prev, 'Authenticated Sign-In', 'Security & Auth', `${user.name} (${user.role.toUpperCase()}) signed in with password.`, 'success', undefined, { name: user.name, role: user.role }),
+        makeAuditEntry(prev, 'Authenticated Sign-In', 'Security & Auth', `${user.name} (${user.role.toUpperCase()}) signed in (${upgradedAlgo}).`, 'success', undefined, { name: user.name, role: user.role }),
         ...prev.auditLogs,
       ],
     }));
@@ -1262,6 +1330,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setState((prev) => {
       const user = prev.users.find((u) => u.id === userId) ?? prev.users[0];
       const now = Date.now();
+      const ts = formatCurrentTimestamp();
       const session: SessionInfo = {
         token: generateSessionToken(),
         userId: user.id,
@@ -1277,11 +1346,12 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         currentRole: user.role,
         activeSession: session,
         isSessionLocked: false,
+        loginHistory: [makeLoginEntry(user.id, user.email, user.role, 'Password + 2FA', 'Success'), ...prev.loginHistory].slice(0, 30),
         credentials: prev.credentials.map((c) =>
-          c.userId === user.id ? { ...c, lastLoginAt: nowLabel() } : c
+          c.userId === user.id ? { ...c, lastLoginAt: ts } : c
         ),
         auditLogs: [
-          makeAuditEntry(prev, '2FA Verified & Sign-In Complete', 'Security & Auth', `${user.name} passed 6-digit OTP verification.`, 'success'),
+          makeAuditEntry(prev, '2FA Verified & Sign-In Complete', 'Security & Auth', `${user.name} passed 6-digit OTP verification (PBKDF2).`, 'success', undefined, { name: user.name, role: user.role }),
           ...prev.auditLogs,
         ],
       };
@@ -1299,8 +1369,8 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (state.credentials.some((c) => c.email.toLowerCase() === email)) {
       return { ok: false, error: 'An account with this email already exists.' };
     }
-    const salt = generateSalt(12);
-    const passwordHash = await hashPassword(input.password, salt);
+    const salt = generateSalt(16);
+    const derived = await hashPasswordPbkdf2(input.password, salt);
     const userId = `usr-${Date.now()}`;
     const initials = input.name
       .trim()
@@ -1318,18 +1388,19 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       avatarInitials: initials,
       status: 'Active',
     };
+    const ts = formatCurrentTimestamp();
     const newCred: AuthCredential = {
       userId,
       email,
       role: input.role,
       salt,
-      passwordHash,
-      hashAlgo: 'SHA-256',
+      passwordHash: derived.hash,
+      hashAlgo: derived.algo,
       twoFactorEnabled: input.role !== 'patient',
       failedAttempts: 0,
       lockedUntil: null,
-      lastLoginAt: nowLabel(),
-      lastPasswordChangeAt: '2026-12-20',
+      lastLoginAt: ts,
+      lastPasswordChangeAt: ts.split(' ')[0],
     };
     const now = Date.now();
     const session: SessionInfo = {
@@ -1347,15 +1418,65 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ...prev,
       users: [newUser, ...prev.users],
       credentials: [newCred, ...prev.credentials],
+      loginHistory: [makeLoginEntry(userId, email, input.role, 'Registration', 'Success'), ...prev.loginHistory].slice(0, 30),
       currentRole: input.role,
       activeSession: session,
       isSessionLocked: false,
       auditLogs: [
-        makeAuditEntry(prev, 'New Account Registered', 'Security & Auth', `Registered ${newUser.name} (${input.role}) with salted SHA-256 password hash.`, 'success'),
+        makeAuditEntry(prev, 'New Account Registered', 'Security & Auth', `Registered ${newUser.name} (${input.role}) with salted ${derived.algo} key derivation.`, 'success', undefined, { name: newUser.name, role: input.role }),
         ...prev.auditLogs,
       ],
     }));
     showToast(`Account created for ${newUser.name}.`, 'success');
+    return { ok: true };
+  };
+
+  const requestPasswordResetOtp = (email: string): { ok: boolean; otpCode?: string; email?: string; error?: string } => {
+    const normalized = email.trim().toLowerCase();
+    const cred = state.credentials.find((c) => c.email.toLowerCase() === normalized);
+    if (!cred) {
+      return { ok: false, error: 'No account found with that email address.' };
+    }
+    const otpCode = generateOtpCode();
+    setState((prev) => ({
+      ...prev,
+      auditLogs: [
+        makeAuditEntry(prev, 'Password Reset OTP Issued', 'Security & Auth', `Recovery OTP generated for ${cred.email}.`, 'info', undefined, { name: cred.email, role: cred.role }),
+        ...prev.auditLogs,
+      ],
+    }));
+    return { ok: true, otpCode, email: cred.email };
+  };
+
+  const completePasswordReset = async (email: string, newPassword: string): Promise<{ ok: boolean; error?: string }> => {
+    const normalized = email.trim().toLowerCase();
+    const cred = state.credentials.find((c) => c.email.toLowerCase() === normalized);
+    if (!cred) return { ok: false, error: 'Account not found.' };
+    const newSalt = generateSalt(16);
+    const derived = await hashPasswordPbkdf2(newPassword, newSalt);
+    const ts = formatCurrentTimestamp();
+    setState((prev) => ({
+      ...prev,
+      loginHistory: [makeLoginEntry(cred.userId, cred.email, cred.role, 'Password Reset', 'Success'), ...prev.loginHistory].slice(0, 30),
+      credentials: prev.credentials.map((c) =>
+        c.userId === cred.userId
+          ? {
+              ...c,
+              salt: newSalt,
+              passwordHash: derived.hash,
+              hashAlgo: derived.algo,
+              failedAttempts: 0,
+              lockedUntil: null,
+              lastPasswordChangeAt: ts.split(' ')[0],
+            }
+          : c
+      ),
+      auditLogs: [
+        makeAuditEntry(prev, 'Password Reset Completed', 'Security & Auth', `${cred.email} reset password and cleared lockout (${derived.algo}).`, 'success', undefined, { name: cred.email, role: cred.role }),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast('Password reset successfully. Sign in with your new password.', 'success');
     return { ok: true };
   };
 
@@ -1368,22 +1489,145 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       addAuditLog('Password Change Denied', 'Security Center', `Incorrect current password entered for ${cred.email}.`, 'warning');
       return { ok: false, error: 'Current password is incorrect.' };
     }
-    const newSalt = generateSalt(12);
-    const newHash = await hashPassword(newPassword, newSalt);
+    const newSalt = generateSalt(16);
+    const derived = await hashPasswordPbkdf2(newPassword, newSalt);
+    const ts = formatCurrentTimestamp();
     setState((prev) => ({
       ...prev,
       credentials: prev.credentials.map((c) =>
         c.userId === userId
-          ? { ...c, salt: newSalt, passwordHash: newHash, hashAlgo: 'SHA-256', lastPasswordChangeAt: '2026-12-20' }
+          ? { ...c, salt: newSalt, passwordHash: derived.hash, hashAlgo: derived.algo, lastPasswordChangeAt: ts.split(' ')[0] }
           : c
       ),
       auditLogs: [
-        makeAuditEntry(prev, 'Password Changed', 'Security Center', `Re-hashed password for ${cred.email} with fresh random salt (SHA-256).`, 'success'),
+        makeAuditEntry(prev, 'Password Changed', 'Security Center', `Rotated password for ${cred.email} with fresh 16-byte salt (${derived.algo}).`, 'success'),
         ...prev.auditLogs,
       ],
     }));
-    showToast('Password updated and re-hashed with a fresh salt.', 'success');
+    showToast(`Password rotated and derived with ${derived.algo}.`, 'success');
     return { ok: true };
+  };
+
+  const addAllergy = (patientId: string, input: { substance: string; reaction: string; severity: Allergy['severity'] }) => {
+    const ts = formatCurrentTimestamp();
+    setState((prev) => {
+      const targetDoc = prev.documents.find((d) => d.patientId === patientId);
+      const newAllergy: Allergy = {
+        id: `alg-${Date.now()}`,
+        substance: input.substance.trim(),
+        reaction: input.reaction.trim() || 'Patient-reported sensitivity',
+        severity: input.severity,
+        recordedDate: ts.split(' ')[0],
+        sourceId: targetDoc?.id ?? '',
+        citationLabel: targetDoc ? `[${targetDoc.type}, p.1]` : '[Chart Entry]',
+        highlightSnippet: input.substance.trim(),
+      };
+      const patients = prev.patients.map((p) =>
+        p.id === patientId ? { ...p, allergies: [newAllergy, ...p.allergies] } : p
+      );
+      const evt: TimelineEvent = {
+        id: `tl-alg-${Date.now()}`,
+        patientId,
+        date: ts.split(' ')[0],
+        time: ts.split(' ').slice(1).join(' '),
+        type: 'alert',
+        title: `Allergy Added: ${newAllergy.substance} (${newAllergy.severity})`,
+        summary: newAllergy.reaction,
+        actor: prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ?? 'Attending Physician',
+      };
+      return {
+        ...prev,
+        patients,
+        timeline: [evt, ...prev.timeline],
+        auditLogs: [
+          makeAuditEntry(prev, 'Allergy Recorded', 'Patient Health Record', `Added ${newAllergy.substance} (${newAllergy.severity}).`, 'warning', patientId),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast(`Recorded allergy: ${input.substance}.`, 'success');
+  };
+
+  const removeAllergy = (patientId: string, allergyId: string) => {
+    setState((prev) => ({
+      ...prev,
+      patients: prev.patients.map((p) =>
+        p.id === patientId ? { ...p, allergies: p.allergies.filter((a) => a.id !== allergyId) } : p
+      ),
+      auditLogs: [
+        makeAuditEntry(prev, 'Allergy Removed', 'Patient Health Record', `Removed allergy entry ${allergyId}.`, 'warning', patientId),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast('Allergy entry removed.', 'info');
+  };
+
+  const addMedication = (patientId: string, input: { name: string; dosage: string; frequency: string; route: string }) => {
+    const ts = formatCurrentTimestamp();
+    setState((prev) => {
+      const targetDoc = prev.documents.find((d) => d.patientId === patientId && d.type === 'Prescription') ?? prev.documents.find((d) => d.patientId === patientId);
+      const newMed: Medication = {
+        id: `med-${Date.now()}`,
+        name: input.name.trim(),
+        dosage: input.dosage.trim(),
+        frequency: input.frequency.trim(),
+        route: input.route || 'Oral',
+        status: 'Active',
+        startedDate: ts.split(' ')[0],
+        prescriber: prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ?? 'Dr. Ananya Deshmukh',
+        sourceId: targetDoc?.id ?? '',
+        citationLabel: '[Prescription Order]',
+        highlightSnippet: input.name.trim(),
+      };
+      const patients = prev.patients.map((p) =>
+        p.id === patientId
+          ? {
+              ...p,
+              medications: [newMed, ...p.medications],
+              adherenceChecklist: [
+                ...p.adherenceChecklist,
+                { id: `adh-${Date.now()}`, label: `${newMed.name} ${newMed.dosage}`, schedule: newMed.frequency, taken: false },
+              ],
+            }
+          : p
+      );
+      const evt: TimelineEvent = {
+        id: `tl-med-${Date.now()}`,
+        patientId,
+        date: ts.split(' ')[0],
+        time: ts.split(' ').slice(1).join(' '),
+        type: 'prescription',
+        title: `Medication Added: ${newMed.name} ${newMed.dosage}`,
+        summary: `${newMed.frequency} (${newMed.route}) prescribed by ${newMed.prescriber}.`,
+        actor: newMed.prescriber,
+      };
+      return {
+        ...prev,
+        patients,
+        timeline: [evt, ...prev.timeline],
+        auditLogs: [
+          makeAuditEntry(prev, 'Medication Prescribed', 'Patient Health Record', `Added ${newMed.name} ${newMed.dosage} — ${newMed.frequency}.`, 'success', patientId),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast(`Added ${input.name} ${input.dosage} to medications & tracker.`, 'success');
+  };
+
+  const updateMedicationStatus = (patientId: string, medId: string, status: Medication['status']) => {
+    setState((prev) => ({
+      ...prev,
+      patients: prev.patients.map((p) =>
+        p.id === patientId
+          ? { ...p, medications: p.medications.map((m) => (m.id === medId ? { ...m, status } : m)) }
+          : p
+      ),
+      auditLogs: [
+        makeAuditEntry(prev, 'Medication Status Updated', 'Patient Health Record', `Updated medication ${medId} to ${status}.`, 'info', patientId),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast(`Medication marked ${status}.`, 'info');
   };
 
   const updateSecuritySettings = (patch: Partial<SecuritySettings>) => {
@@ -1521,6 +1765,10 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         verifyConflict,
         toggleAdherenceDose,
         submitPatientIntake,
+        addAllergy,
+        removeAllergy,
+        addMedication,
+        updateMedicationStatus,
         uploadMockReport,
         confirmAppointmentByPatient,
         updateAppointmentStatus,
@@ -1535,6 +1783,8 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         authenticateCredentials,
         completeTwoFactorLogin,
         registerAccount,
+        requestPasswordResetOtp,
+        completePasswordReset,
         changePassword,
         updateSecuritySettings,
         toggleUserTwoFactor,

@@ -16,6 +16,8 @@ import { useTraceCare } from '../context/TraceCareContext';
 import { PORTAL_I18N } from '../data/i18n';
 import { LanguageCode } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
+import { createSpeechRecognition, isSpeechRecognitionSupported, SpeechRecognitionLike } from '../utils/speech';
+import { readUploadedFilePreview } from '../utils/filePreview';
 
 type PortalTab = 'overview' | 'intake' | 'consent' | 'memories' | 'reports' | 'adherence';
 
@@ -51,6 +53,9 @@ export const PatientPortalPage: React.FC = () => {
   const [feeling, setFeeling] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const [liveVoiceUsed, setLiveVoiceUsed] = useState(false);
+  const speechAvailable = isSpeechRecognitionSupported();
 
   const soapApproved = soapNotes[activePatient.id]?.status === 'Approved';
   const myAppointments = appointments.filter((a) => a.patientId === activePatient.id);
@@ -78,8 +83,46 @@ export const PatientPortalPage: React.FC = () => {
 
   const handleToggleVoiceCapture = () => {
     if (!simVoiceActive) {
+      if (speechAvailable) {
+        try {
+          const rec = createSpeechRecognition(language);
+          if (rec) {
+            setSimVoiceActive(true);
+            setLiveVoiceUsed(true);
+            rec.onresult = (event) => {
+              let transcriptText = '';
+              for (let i = event.resultIndex; i < event.results.length; i++) {
+                transcriptText += event.results[i][0].transcript;
+              }
+              if (transcriptText.trim()) {
+                setChiefComplaint((prev) => (prev ? `${prev} ${transcriptText.trim()}` : transcriptText.trim()));
+              }
+            };
+            rec.onerror = () => {
+              setSimVoiceActive(false);
+              recognitionRef.current = null;
+            };
+            rec.onend = () => {
+              setSimVoiceActive(false);
+              recognitionRef.current = null;
+            };
+            recognitionRef.current = rec;
+            rec.start();
+            return;
+          }
+        } catch {
+          // fallback cleanly
+        }
+      }
+      setLiveVoiceUsed(false);
       setSimVoiceActive(true);
     } else {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+        recognitionRef.current = null;
+        setSimVoiceActive(false);
+        return;
+      }
       setSimVoiceActive(false);
       if (language === 'hi') {
         setChiefComplaint('रात में पैर की उंगलियों में हल्की झुनझुनी और सुबह थकान');
@@ -108,23 +151,20 @@ export const PatientPortalPage: React.FC = () => {
       symptoms: symptoms.trim(),
       duration: duration.trim() || 'Not specified',
       feeling: feeling.trim() || 'Stable',
-      method: 'Voice (Simulated)',
+      method: liveVoiceUsed ? 'Voice (Live)' : 'Voice (Simulated)',
     });
     setChiefComplaint('');
     setSymptoms('');
     setDuration('');
     setFeeling('');
+    setLiveVoiceUsed(false);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    uploadMockReport(
-      activePatient.id,
-      file.name,
-      'Uploaded Report',
-      `Key finding: Patient-uploaded synthetic report file "${file.name}" (${Math.round(file.size / 1024)} KB) recorded during demo.`
-    );
+    const previewText = await readUploadedFilePreview(file);
+    uploadMockReport(activePatient.id, file.name, 'Uploaded Report', previewText);
     e.target.value = '';
   };
 
@@ -156,7 +196,7 @@ export const PatientPortalPage: React.FC = () => {
               <h1 className="text-xl font-extrabold tracking-tight text-slate-900">
                 {t.portalTitle}
               </h1>
-              <StatusBadge label={t.syntheticNote} tone="amber" />
+              <StatusBadge label={activePatient.mrn} tone="teal" />
             </div>
             <p className="text-xs text-slate-600 mt-0.5">
               {t.welcome}, <strong>{activePatient.name}</strong> · {t.portalSubtitle}

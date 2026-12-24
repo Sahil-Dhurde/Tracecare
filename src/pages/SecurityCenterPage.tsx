@@ -29,6 +29,7 @@ export const SecurityCenterPage: React.FC = () => {
     lockSession,
     logout,
     auditLogs,
+    loginHistory,
   } = useTraceCare();
   const navigate = useNavigate();
 
@@ -220,7 +221,11 @@ export const SecurityCenterPage: React.FC = () => {
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                 <p className="text-slate-500">Credential Hash</p>
                 <p className="font-bold text-slate-900 mt-0.5">
-                  Salted {myCred?.hashAlgo === 'SHA-256' ? 'SHA-256 (Web Crypto)' : 'Salted Digest (Upgrades on sign-in)'}
+                  {myCred?.hashAlgo === 'PBKDF2'
+                    ? 'PBKDF2-SHA256 (100k iter)'
+                    : myCred?.hashAlgo === 'SHA-256'
+                    ? 'Salted SHA-256'
+                    : 'Salted Digest (Upgrades on sign-in)'}
                 </p>
                 <p className="text-slate-500">Last rotated: {myCred?.lastPasswordChangeAt ?? '—'}</p>
               </div>
@@ -412,9 +417,30 @@ export const SecurityCenterPage: React.FC = () => {
             )}
 
             <button type="submit" disabled={pwBusy} className="tc-btn-primary w-full">
-              {pwBusy ? 'Re-hashing...' : 'Update Password (SHA-256)'}
+              {pwBusy ? 'Deriving Key...' : 'Update Password (PBKDF2)'}
             </button>
           </form>
+
+          <div className="tc-card p-5 space-y-3">
+            <h2 className="text-base font-bold text-slate-900">Sign-In &amp; Recovery History</h2>
+            <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+              {loginHistory.slice(0, 8).map((lh) => (
+                <div key={lh.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900 truncate">{lh.email}</p>
+                    <p className="text-[10px] text-slate-500">{lh.method} · {lh.deviceLabel}</p>
+                  </div>
+                  <div className="text-right shrink-0 space-y-0.5">
+                    <StatusBadge
+                      label={lh.status}
+                      tone={lh.status === 'Success' ? 'green' : lh.status === 'Locked' ? 'rose' : 'amber'}
+                    />
+                    <p className="font-mono text-[10px] text-slate-400">{lh.timestamp.split(' ').slice(1).join(' ')}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
 
           <div className="tc-card p-5 space-y-3">
             <h2 className="text-base font-bold text-slate-900">Recent Security Events</h2>

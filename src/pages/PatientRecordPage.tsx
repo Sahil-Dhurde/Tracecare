@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -6,8 +6,10 @@ import {
   FileText,
   FlaskConical,
   Pill,
+  Plus,
   ShieldAlert,
   Sparkles,
+  Trash2,
   Upload,
   Stethoscope,
   BellRing,
@@ -19,7 +21,8 @@ import { PatientBanner } from '../components/PatientBanner';
 import { CitationBadge } from '../components/CitationBadge';
 import { StatusBadge } from '../components/StatusBadge';
 import { maskEmail, maskPhoneNumber } from '../utils/security';
-import { TimelineEvent } from '../types';
+import { readUploadedFilePreview } from '../utils/filePreview';
+import { Allergy, TimelineEvent } from '../types';
 
 export const PatientRecordPage: React.FC = () => {
   const { id } = useParams();
@@ -27,25 +30,73 @@ export const PatientRecordPage: React.FC = () => {
   const {
     patients,
     activePatient,
+    currentRole,
     setActivePatientId,
     documents,
     timeline,
     openSourceViewer,
     uploadMockReport,
+    addAllergy,
+    removeAllergy,
+    addMedication,
+    updateMedicationStatus,
     securitySettings,
     updateSecuritySettings,
   } = useTraceCare();
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const canEditClinical = currentRole === 'doctor' || currentRole === 'admin';
+  const isPatientScoped = currentRole === 'patient' && securitySettings.enforceStrictRBAC;
 
   const [eventFilter, setEventFilter] = useState<'all' | TimelineEvent['type']>('all');
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadType, setUploadType] = useState<'Lab Report' | 'Uploaded Report' | 'Prescription'>('Lab Report');
   const [showUploadBox, setShowUploadBox] = useState(false);
 
+  const [showAddAllergy, setShowAddAllergy] = useState(false);
+  const [algSubstance, setAlgSubstance] = useState('');
+  const [algReaction, setAlgReaction] = useState('');
+  const [algSeverity, setAlgSeverity] = useState<Allergy['severity']>('Moderate');
+
+  const [showAddMed, setShowAddMed] = useState(false);
+  const [medName, setMedName] = useState('');
+  const [medDosage, setMedDosage] = useState('');
+  const [medFreq, setMedFreq] = useState('Once daily');
+  const [medRoute, setMedRoute] = useState('Oral');
+
   useEffect(() => {
+    if (isPatientScoped) return;
     if (id && patients.some((p) => p.id === id) && id !== activePatient.id) {
       setActivePatientId(id);
     }
-  }, [id, patients, activePatient.id, setActivePatientId]);
+  }, [id, patients, activePatient.id, setActivePatientId, isPatientScoped]);
+
+  const handleRealFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const preview = await readUploadedFilePreview(file);
+    uploadMockReport(activePatient.id, file.name, uploadType, preview);
+    e.target.value = '';
+    setShowUploadBox(false);
+  };
+
+  const handleAddAllergy = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!algSubstance.trim()) return;
+    addAllergy(activePatient.id, { substance: algSubstance, reaction: algReaction, severity: algSeverity });
+    setAlgSubstance('');
+    setAlgReaction('');
+    setShowAddAllergy(false);
+  };
+
+  const handleAddMed = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!medName.trim() || !medDosage.trim()) return;
+    addMedication(activePatient.id, { name: medName, dosage: medDosage, frequency: medFreq, route: medRoute });
+    setMedName('');
+    setMedDosage('');
+    setShowAddMed(false);
+  };
 
   const patientDocs = documents.filter((d) => d.patientId === activePatient.id);
   const patientTimeline = timeline
@@ -103,9 +154,9 @@ export const PatientRecordPage: React.FC = () => {
       <PatientBanner />
 
       {showUploadBox && (
-        <form onSubmit={handleUploadSubmit} className="tc-card p-4 bg-teal-50/40 border-teal-200">
+        <form onSubmit={handleUploadSubmit} className="tc-card p-4 bg-teal-50/40 border-teal-200 space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div className="md:col-span-6">
+            <div className="md:col-span-5">
               <label className="text-xs font-semibold text-slate-700">Report Title</label>
               <input
                 value={uploadTitle}
@@ -127,11 +178,19 @@ export const PatientRecordPage: React.FC = () => {
                 <option value="Uploaded Report">Uploaded Report</option>
               </select>
             </div>
-            <div className="md:col-span-3 flex gap-2">
-              <button type="submit" className="tc-btn-primary flex-1">Add to Record</button>
-              <button type="button" onClick={() => setShowUploadBox(false)} className="tc-btn-secondary">Cancel</button>
+            <div className="md:col-span-4 flex gap-2">
+              <input ref={fileInputRef} type="file" className="hidden" onChange={handleRealFileUpload} />
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="tc-btn-secondary flex-1 text-xs">
+                <Upload className="h-3.5 w-3.5" />
+                Attach File
+              </button>
+              <button type="submit" className="tc-btn-primary flex-1 text-xs">Add Note</button>
+              <button type="button" onClick={() => setShowUploadBox(false)} className="tc-btn-secondary text-xs">Cancel</button>
             </div>
           </div>
+          <p className="text-[11px] text-slate-500">
+            Attach a real `.txt`, `.csv`, `.json`, `.md`, PDF, or image — TraceCare reads text content directly into the Source Viewer.
+          </p>
         </form>
       )}
 
@@ -184,13 +243,41 @@ export const PatientRecordPage: React.FC = () => {
 
           {/* Allergies */}
           <div className="tc-card p-5 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-rose-600" />
                 Recorded Allergies
               </h2>
-              <StatusBadge label={`${activePatient.allergies.length} Recorded`} tone={activePatient.allergies.length ? 'rose' : 'green'} />
+              <div className="flex items-center gap-2">
+                <StatusBadge label={`${activePatient.allergies.length} Recorded`} tone={activePatient.allergies.length ? 'rose' : 'green'} />
+                {canEditClinical && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddAllergy((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-teal-300"
+                  >
+                    <Plus className="h-3 w-3" /> Add
+                  </button>
+                )}
+              </div>
             </div>
+            {showAddAllergy && canEditClinical && (
+              <form onSubmit={handleAddAllergy} className="rounded-xl border border-rose-200 bg-rose-50/40 p-3 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={algSubstance} onChange={(e) => setAlgSubstance(e.target.value)} placeholder="Substance (e.g., Latex)" className="tc-input text-xs py-1.5" required />
+                  <select value={algSeverity} onChange={(e) => setAlgSeverity(e.target.value as Allergy['severity'])} className="tc-input text-xs py-1.5">
+                    <option value="Mild">Mild</option>
+                    <option value="Moderate">Moderate</option>
+                    <option value="Severe">Severe</option>
+                  </select>
+                </div>
+                <input value={algReaction} onChange={(e) => setAlgReaction(e.target.value)} placeholder="Reaction (e.g., Skin rash)" className="tc-input text-xs py-1.5" />
+                <div className="flex justify-end gap-1.5">
+                  <button type="button" onClick={() => setShowAddAllergy(false)} className="tc-btn-secondary py-1 px-2.5 text-[11px]">Cancel</button>
+                  <button type="submit" className="tc-btn-primary py-1 px-2.5 text-[11px]">Save Allergy</button>
+                </div>
+              </form>
+            )}
             {activePatient.allergies.length === 0 ? (
               <p className="text-sm text-slate-500">No known drug allergies recorded.</p>
             ) : (
@@ -212,7 +299,19 @@ export const PatientRecordPage: React.FC = () => {
                         />
                       </div>
                     </div>
-                    <StatusBadge label={a.severity} tone={a.severity === 'Severe' ? 'rose' : 'amber'} />
+                    <div className="flex items-center gap-1.5">
+                      <StatusBadge label={a.severity} tone={a.severity === 'Severe' ? 'rose' : 'amber'} />
+                      {canEditClinical && (
+                        <button
+                          type="button"
+                          onClick={() => removeAllergy(activePatient.id, a.id)}
+                          className="rounded p-1 text-rose-400 hover:bg-rose-100 hover:text-rose-700"
+                          title="Remove allergy"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -221,45 +320,98 @@ export const PatientRecordPage: React.FC = () => {
 
           {/* Medications */}
           <div className="tc-card p-5 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Pill className="h-4 w-4 text-teal-600" />
                 Current Medications
               </h2>
-              <button onClick={() => navigate('/safety')} className="text-xs font-semibold text-rose-700 hover:underline">
-                View Conflicts →
-              </button>
+              <div className="flex items-center gap-2">
+                {canEditClinical && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddMed((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-teal-700 hover:border-teal-300"
+                  >
+                    <Plus className="h-3 w-3" /> Add
+                  </button>
+                )}
+                <button onClick={() => navigate('/safety')} className="text-xs font-semibold text-rose-700 hover:underline">
+                  Conflicts →
+                </button>
+              </div>
             </div>
+            {showAddMed && canEditClinical && (
+              <form onSubmit={handleAddMed} className="rounded-xl border border-teal-200 bg-teal-50/40 p-3 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={medName} onChange={(e) => setMedName(e.target.value)} placeholder="Medication name" className="tc-input text-xs py-1.5" required />
+                  <input value={medDosage} onChange={(e) => setMedDosage(e.target.value)} placeholder="Dosage (e.g., 5 mg)" className="tc-input text-xs py-1.5" required />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={medFreq} onChange={(e) => setMedFreq(e.target.value)} placeholder="Frequency" className="tc-input text-xs py-1.5" />
+                  <select value={medRoute} onChange={(e) => setMedRoute(e.target.value)} className="tc-input text-xs py-1.5">
+                    <option value="Oral">Oral</option>
+                    <option value="Inhaled">Inhaled</option>
+                    <option value="Topical">Topical</option>
+                    <option value="Injection">Injection</option>
+                  </select>
+                </div>
+                <div className="flex justify-end gap-1.5">
+                  <button type="button" onClick={() => setShowAddMed(false)} className="tc-btn-secondary py-1 px-2.5 text-[11px]">Cancel</button>
+                  <button type="submit" className="tc-btn-primary py-1 px-2.5 text-[11px]">Prescribe &amp; Sync Tracker</button>
+                </div>
+              </form>
+            )}
             <div className="space-y-2.5">
               {activePatient.medications.map((m) => (
                 <div
                   key={m.id}
                   className={`rounded-lg border p-3 ${
-                    m.status === 'Conflict' ? 'border-amber-300 bg-amber-50/50' : 'border-slate-200 bg-slate-50/50'
+                    m.status === 'Conflict'
+                      ? 'border-amber-300 bg-amber-50/50'
+                      : m.status === 'Discontinued'
+                      ? 'border-slate-200 bg-slate-100/70 opacity-75'
+                      : 'border-slate-200 bg-slate-50/50'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-bold text-slate-900">{m.name}</p>
+                      <p className={`text-sm font-bold text-slate-900 ${m.status === 'Discontinued' ? 'line-through' : ''}`}>{m.name}</p>
                       <p className="text-xs text-slate-700">{m.dosage} · {m.frequency}</p>
                     </div>
                     <StatusBadge
                       label={m.status}
-                      tone={m.status === 'Conflict' ? 'amber' : 'green'}
+                      tone={m.status === 'Conflict' ? 'amber' : m.status === 'Discontinued' ? 'slate' : 'green'}
                       dot
                     />
                   </div>
-                  <div className="mt-2 flex items-center justify-between">
+                  <div className="mt-2 flex items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-500">Started {m.startedDate}</span>
-                    <CitationBadge
-                      citation={{
-                        sourceId: m.sourceId,
-                        label: m.citationLabel,
-                        pageOrTime: 'p.1',
-                        highlightSnippet: m.highlightSnippet ?? m.name,
-                      }}
-                      compact
-                    />
+                    <div className="flex items-center gap-1.5">
+                      {canEditClinical && m.status !== 'Conflict' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateMedicationStatus(
+                              activePatient.id,
+                              m.id,
+                              m.status === 'Discontinued' ? 'Active' : 'Discontinued'
+                            )
+                          }
+                          className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-teal-300"
+                        >
+                          {m.status === 'Discontinued' ? 'Reactivate' : 'Discontinue'}
+                        </button>
+                      )}
+                      <CitationBadge
+                        citation={{
+                          sourceId: m.sourceId,
+                          label: m.citationLabel,
+                          pageOrTime: 'p.1',
+                          highlightSnippet: m.highlightSnippet ?? m.name,
+                        }}
+                        compact
+                      />
+                    </div>
                   </div>
                 </div>
               ))}

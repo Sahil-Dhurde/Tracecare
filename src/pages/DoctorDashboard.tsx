@@ -1,6 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
   Activity,
   AlertTriangle,
   ArrowRight,
@@ -63,6 +73,21 @@ export const DoctorDashboard: React.FC = () => {
     (s) => s.status === 'Pending Review' || s.status === 'Draft'
   ).length;
   const openConflicts = conflicts.filter((c) => c.status === 'Needs Doctor Verification');
+
+  const queueChartData = useMemo(() => {
+    const counts = {
+      'In Consult': todayAppointments.filter((a) => a.status === 'In Consultation').length,
+      'Checked In': todayAppointments.filter((a) => a.status === 'Checked In').length,
+      Scheduled: todayAppointments.filter((a) => a.status === 'Scheduled').length,
+      Completed: todayAppointments.filter((a) => a.status === 'Completed').length,
+    };
+    return [
+      { name: 'In Consult', value: counts['In Consult'], color: '#0D9488' },
+      { name: 'Checked In', value: counts['Checked In'], color: '#10B981' },
+      { name: 'Scheduled', value: counts.Scheduled, color: '#64748B' },
+      { name: 'Completed', value: counts.Completed, color: '#0F172A' },
+    ];
+  }, [todayAppointments]);
 
   const filteredPatients = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -437,6 +462,28 @@ export const DoctorDashboard: React.FC = () => {
               </button>
             </div>
           </TiltCard>
+
+          <div className="tc-card p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900">Today’s Queue Breakdown</h2>
+              <StatusBadge label={`${todayAppointments.length} Visits`} tone="teal" />
+            </div>
+            <div className="h-36 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={queueChartData} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#CBD5E1', fontSize: 12 }} />
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={36}>
+                    {queueChartData.map((entry, idx) => (
+                      <Cell key={idx} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
 
           <div className="tc-card p-5 space-y-3.5">
             <div className="flex items-center justify-between">

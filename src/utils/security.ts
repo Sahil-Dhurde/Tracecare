@@ -1,8 +1,9 @@
 export const SESSION_TIMEOUT_DEFAULT_MIN = 15;
 export const MAX_FAILED_ATTEMPTS = 5;
-export const LOCKOUT_DURATION_MS = 60_000; // 1 minute lockout in demo
+export const LOCKOUT_DURATION_MS = 60_000; // 1 minute lockout after repeated failed attempts
+export const PBKDF2_ITERATIONS = 100_000;
 
-export function generateSalt(bytes = 12): string {
+export function generateSalt(bytes = 16): string {
   const arr = new Uint8Array(bytes);
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     crypto.getRandomValues(arr);
@@ -13,7 +14,7 @@ export function generateSalt(bytes = 12): string {
 }
 
 export function generateSessionToken(): string {
-  return `tc_sess_${generateSalt(16)}`;
+  return `tc_sess_${generateSalt(18)}`;
 }
 
 export function generateOtpCode(): string {
@@ -23,6 +24,19 @@ export function generateOtpCode(): string {
     return String(100000 + (arr[0] % 900000));
   }
   return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const clean = hex.length % 2 === 0 ? hex : `0${hex}`;
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16) || 0;
+  }
+  return out;
 }
 
 // Deterministic fallback hash only if Web Crypto subtle API is unavailable (e.g., non-HTTPS LAN preview)
@@ -39,18 +53,65 @@ function fallbackHash(input: string): string {
   return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
 }
 
-export async function hashPassword(password: string, salt: string): Promise<string> {
+export async function hashPasswordPbkdf2(password: string, saltHex: string): Promise<{ hash: string; algo: 'PBKDF2' | 'SHA-256' | 'fallback' }> {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+      const enc = new TextEncoder();
+      const keyMaterial = await crypto.subtle.importKey(
+        'raw',
+        enc.encode(password),
+        { name: 'PBKDF2' },
+        false,
+        ['deriveBits']
+      );
+      const saltBytes = hexToBytes(saltHex);
+      const bits = await crypto.subtle.deriveBits(
+        {
+          name: 'PBKDF2',
+          salt: saltBytes.buffer as ArrayBuffer,
+          iterations: PBKDF2_ITERATIONS,
+          hash: 'SHA-256',
+        },
+        keyMaterial,
+        256
+      );
+      return { hash: bytesToHex(new Uint8Array(bits)), algo: 'PBKDF2' };
+    }
+  } catch {
+    // fallback to SHA-256
+  }
+  const sha = await hashPasswordSha256(password, saltHex);
+  return { hash: sha, algo: sha.startsWith('fb_') ? 'fallback' : 'SHA-256' };
+}
+
+export async function hashPasswordSha256(password: string, salt: string): Promise<string> {
   const payload = `${salt}:${password}`;
   try {
     if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
       const data = new TextEncoder().encode(payload);
       const digest = await crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+      return bytesToHex(new Uint8Array(digest));
     }
   } catch {
     // fall through
   }
   return `fb_${fallbackHash(payload)}`;
+}
+
+// Legacy alias kept so any older call sites still work seamlessly
+export async function hashPassword(password: string, salt: string): Promise<string> {
+  const res = await hashPasswordPbkdf2(password, salt);
+  return res.hash;
+}
+
+// Constant-time string comparison to reduce timing-leak patterns
+export function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 // Synchronous salted digest used purely for initial deterministic seed setup
@@ -124,4 +185,16 @@ export function getDeviceLabel(): string {
     ? 'Linux'
     : 'Device';
   return `${browser} · ${os}`;
+}
+
+export function formatCurrentTimestamp(): string {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hh = d.getHours();
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ampm = hh >= 12 ? 'PM' : 'AM';
+  const h12 = hh % 12 === 0 ? 12 : hh % 12;
+  return `${yyyy}-${mo}-${day} ${String(h12).padStart(2, '0')}:${mm} ${ampm}`;
 }

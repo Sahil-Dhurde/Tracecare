@@ -169,7 +169,7 @@ export interface PatientRecord {
     symptoms: string;
     duration: string;
     feeling: string;
-    method: 'Voice (Simulated)' | 'Form';
+    method: 'Voice (Live)' | 'Voice (Simulated)' | 'Form';
   }>;
 }
 
@@ -309,12 +309,23 @@ export interface AuthCredential {
   role: UserRole;
   salt: string;
   passwordHash: string;
-  hashAlgo: 'SHA-256' | 'seed';
+  hashAlgo: 'PBKDF2' | 'SHA-256' | 'seed' | 'fallback';
   twoFactorEnabled: boolean;
   failedAttempts: number;
   lockedUntil: number | null;
   lastLoginAt?: string;
   lastPasswordChangeAt: string;
+}
+
+export interface LoginHistoryEntry {
+  id: string;
+  userId: string;
+  email: string;
+  role: UserRole;
+  deviceLabel: string;
+  timestamp: string;
+  method: 'Password' | 'Password + 2FA' | 'Password Reset' | 'Registration';
+  status: 'Success' | 'Failed' | 'Locked' | 'Revoked';
 }
 
 export interface SessionInfo {
