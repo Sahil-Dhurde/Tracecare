@@ -53,6 +53,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   return (
     <div className="flex h-screen w-full overflow-hidden tc-canvas-bg text-slate-900">
+      <div className="tc-depth-grid no-print" aria-hidden="true" />
       <div className="tc-orb tc-orb-a no-print" aria-hidden="true" />
       <div className="tc-orb tc-orb-b no-print" aria-hidden="true" />
       {/* Desktop sidebar */}
@@ -80,7 +81,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           onOpenCommand={() => setCommandOpen(true)}
           onOpenTour={() => setTourOpen(true)}
         />
-        <main className="flex-1 overflow-y-auto px-4 py-5 lg:px-6">
+        <main className="flex-1 overflow-y-auto px-4 py-5 lg:px-6 tc-stage-3d">
           <div key={location.pathname} className="mx-auto max-w-[1440px] space-y-5 pb-8 tc-fade-up">
             {children}
           </div>

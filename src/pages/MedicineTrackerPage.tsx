@@ -382,7 +382,7 @@ export const MedicineTrackerPage: React.FC = () => {
       <PatientBanner />
 
       {/* Browser Notification Control Deck */}
-      <div className="tc-navy-card rounded-2xl p-5 text-white flex flex-wrap items-center justify-between gap-4">
+      <div className="tc-navy-card rounded-2xl p-5 text-white flex flex-wrap items-center justify-between gap-4 transition-transform duration-300 hover:-translate-y-0.5">
         <div className="flex items-start gap-3.5 min-w-[260px]">
           <div
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur border border-white/20 ${

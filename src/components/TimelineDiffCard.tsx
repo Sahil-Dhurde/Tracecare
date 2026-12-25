@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useTraceCare } from '../context/TraceCareContext';
 import { StatusBadge } from './StatusBadge';
+import { TiltCard } from './TiltCard';
 
 interface TimelineDiffCardProps {
   onOpenCareSheet?: () => void;
@@ -118,9 +119,11 @@ export const TimelineDiffCard: React.FC<TimelineDiffCardProps> = ({
             const improved = d.diff < 0 && d.lowerIsBetter;
             const rose = d.diff > 0;
             return (
-              <div
+              <TiltCard
                 key={d.label}
-                className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 space-y-1 shadow-sm"
+                intensity={7}
+                lift={6}
+                className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 space-y-1 shadow-[0_6px_16px_-8px_rgba(35,45,114,0.18)]"
               >
                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   {d.label}
@@ -150,7 +153,7 @@ export const TimelineDiffCard: React.FC<TimelineDiffCardProps> = ({
                   )}
                   {d.diff === 0 ? 'Unchanged' : `${d.diff > 0 ? '+' : ''}${d.diff}${d.unit}`}
                 </span>
-              </div>
+              </TiltCard>
             );
           })}
         </div>

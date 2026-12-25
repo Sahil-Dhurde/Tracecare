@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TraceCare — Technical Project Report</title>
+  <style>
+    :root {
+      --navy: #1A2145;
+      --indigo: #4457D4;
+      --indigo-soft: #EEF1FD;
+      --indigo-border: #C0CBF5;
+      --violet: #6351DC;
+      --slate-900: #181D36;
+      --slate-700: #323957;
+      --slate-600: #474F73;
+      --slate-500: #606891;
+      --slate-200: #E0E4F1;
+      --slate-100: #EEF0F8;
+      --slate-50: #F7F8FC;
+      --jade: #188F71;
+      --jade-soft: #EEFAF5;
+      --amber: #C26D16;
+      --amber-soft: #FFF8EE;
+      --rose: #BA355B;
+      --rose-soft: #FDF2F5;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      color: var(--slate-900);
+      background: #EBEEF7;
+      line-height: 1.5;
+      font-size: 11px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* Screen toolbar */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 24px;
+      background: rgba(26, 33, 69, 0.96);
+      color: #FFFFFF;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 6px 24px rgba(24, 29, 54, 0.22);
+    }
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .toolbar-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: rgba(114, 213, 179, 0.22);
+      color: #A9E7D0;
+      border: 1px solid rgba(114, 213, 179, 0.4);
+    }
+    .btn-print {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 18px;
+      border: none;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #FFFFFF;
+      background: linear-gradient(135deg, #586CE0 0%, #4457D4 55%, #6351DC 100%);
+      box-shadow: 0 3px 0 #2B378F, 0 8px 18px rgba(68, 87, 212, 0.45);
+      cursor: pointer;
+    }
+    .btn-print:hover {
+      filter: brightness(1.06);
+    }
+
+    /* A4 Page Shell */
+    .pages {
+      padding: 24px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      background: #FFFFFF;
+      border-radius: 10px;
+      box-shadow: 0 20px 50px -18px rgba(26, 33, 69, 0.26);
+      padding: 15mm 15mm 16mm;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .cover {
+      padding: 0;
+      justify-content: space-between;
+    }
+    .cover-hero {
+      background: linear-gradient(135deg, #171E42 0%, #2D3AA0 58%, #6351DC 120%);
+      color: #FFFFFF;
+      padding: 26mm 18mm 20mm;
+      position: relative;
+      overflow: hidden;
+    }
+    .cover-hero::before {
+      content: '';
+      position: absolute;
+      top: -60px;
+      right: -60px;
+      width: 280px;
+      height: 280px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(169, 231, 208, 0.28), transparent 70%);
+    }
+    .cover-hero::after {
+      content: '';
+      position: absolute;
+      bottom: -80px;
+      left: 10%;
+      width: 340px;
+      height: 340px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(152, 168, 236, 0.25), transparent 70%);
+    }
+    .cover-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      position: relative;
+      z-index: 1;
+      margin-bottom: 24px;
+    }
+    .brand-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cover-kicker {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #A9E7D0;
+      position: relative;
+      z-index: 1;
+    }
+    .cover-title {
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      margin: 10px 0 12px;
+      position: relative;
+      z-index: 1;
+    }
+    .cover-subtitle {
+      font-size: 16px;
+      font-weight: 400;
+      color: #DDE3FA;
+      max-width: 500px;
+      margin: 0;
+      position: relative;
+      z-index: 1;
+    }
+    .cover-tagline {
+      display: inline-block;
+      margin-top: 22px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      font-size: 12px;
+      font-weight: 600;
+      color: #FFFFFF;
+      position: relative;
+      z-index: 1;
+    }
+    .cover-body {
+      padding: 14mm 18mm 10mm;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .cover-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .stat-box {
+      border: 1px solid var(--slate-200);
+      background: var(--slate-50);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .stat-num {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--indigo);
+      line-height: 1.1;
+    }
+    .stat-lbl {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--slate-500);
+      margin-top: 4px;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      border: 1px solid var(--indigo-border);
+      background: var(--indigo-soft);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .meta-item label {
+      display: block;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--indigo);
+    }
+    .meta-item span {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .cover-toc {
+      border-top: 1px solid var(--slate-200);
+      padding-top: 14px;
+    }
+    .cover-toc h3 {
+      margin: 0 0 10px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--slate-500);
+    }
+    .toc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 24px;
+    }
+    .toc-row {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px dashed var(--slate-200);
+      padding: 4px 0;
+      font-size: 11px;
+      color: var(--slate-700);
+      font-weight: 600;
+    }
+    .toc-row b {
+      color: var(--indigo);
+    }
+    .cover-footer {
+      padding: 10mm 18mm;
+      border-top: 1px solid var(--slate-200);
+      background: var(--slate-50);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: var(--slate-500);
+    }
+
+    /* Running Page Header & Footer */
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--navy);
+      padding-bottom: 7px;
+      margin-bottom: 16px;
+    }
+    .ph-left {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--navy);
+    }
+    .ph-right {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--indigo);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .page-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--slate-200);
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: var(--slate-500);
+    }
+
+    /* Typography */
+    h2.sec-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--navy);
+      margin: 0 0 4px;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      background: var(--indigo);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .sec-lead {
+      font-size: 10.8px;
+      color: var(--slate-600);
+      margin: 0 0 14px;
+    }
+    h3.sub-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--navy);
+      margin: 14px 0 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    p {
+      margin: 0 0 8px;
+      color: var(--slate-700);
+    }
+
+    /* Cards & Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .card {
+      border: 1px solid var(--slate-200);
+      border-radius: 11px;
+      padding: 11px 12px;
+      background: var(--slate-50);
+      break-inside: avoid;
+    }
+    .card-white {
+      background: #FFFFFF;
+    }
+    .card-indigo {
+      background: var(--indigo-soft);
+      border-color: var(--indigo-border);
+    }
+    .card-jade {
+      background: var(--jade-soft);
+      border-color: #A9E7D0;
+    }
+    .card-amber {
+      background: var(--amber-soft);
+      border-color: #F9D6A5;
+    }
+    .card-rose {
+      background: var(--rose-soft);
+      border-color: #F4C5D3;
+    }
+    .card h4 {
+      margin: 0 0 4px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+    .card p, .card li {
+      font-size: 9.8px;
+      color: var(--slate-700);
+      margin: 0;
+    }
+    .card ul {
+      margin: 4px 0 0;
+      padding-left: 15px;
+    }
+    .card li {
+      margin-bottom: 2px;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+      font-size: 9.4px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--slate-200);
+    }
+    thead th {
+      background: var(--navy);
+      color: #FFFFFF;
+      text-align: left;
+      font-weight: 700;
+      font-size: 8.8px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 7px 9px;
+    }
+    tbody td {
+      padding: 5.5px 9px;
+      border-top: 1px solid var(--slate-200);
+      vertical-align: top;
+      color: var(--slate-700);
+    }
+    tbody tr:nth-child(even) td {
+      background: var(--slate-50);
+    }
+
+    /* Badges & Code */
+    .pill {
+      display: inline-block;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      font-size: 8.2px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-indigo { background: var(--indigo-soft); color: #2C3891; }
+    .pill-jade { background: var(--jade-soft); color: #135B49; }
+    .pill-amber { background: var(--amber-soft); color: #7C4216; }
+    .pill-rose { background: var(--rose-soft); color: #802641; }
+    .pill-slate { background: var(--slate-100); color: var(--slate-700); }
+
+    code {
+      font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+      font-size: 8.6px;
+      background: var(--slate-100);
+      color: var(--navy);
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    pre.tree {
+      font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+      font-size: 8.5px;
+      line-height: 1.48;
+      background: #141A36;
+      color: #E2E7FB;
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin: 0 0 12px;
+      white-space: pre;
+      overflow: hidden;
+      border: 1px solid #2B3568;
+    }
+    pre.tree .dir { color: #72D5B3; font-weight: 700; }
+    pre.tree .cmt { color: #8F97B8; }
+
+    .diagram-box {
+      border: 1px solid var(--slate-200);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #F7F8FC 100%);
+      margin-bottom: 12px;
+    }
+
+    @page {
+      size: A4;
+      margin: 0;
+    }
+    @media print {
+      html, body {
+        background: #FFFFFF !important;
+      }
+      .toolbar {
+        display: none !important;
+      }
+      .pages {
+        padding: 0;
+        gap: 0;
+      }
+      .page {
+        border-radius: 0;
+        box-shadow: none;
+        width: 210mm;
+        height: 297mm;
+        page-break-after: always;
+        break-after: page;
+      }
+      .page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Print Toolbar (Hidden on PDF Export) -->
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <strong>TraceCare — Project Report (A4 Print-Ready)</strong>
+      <span class="toolbar-badge">6 Pages · PDF Ready</span>
+    </div>
+    <button class="btn-print" onclick="window.print()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Print / Save as PDF
+    </button>
+  </div>
+
+  <div class="pages">
+
+    <!-- ==================== PAGE 1: COVER ==================== -->
+    <section class="page cover">
+      <div class="cover-hero">
+        <div class="cover-brand">
+          <div class="brand-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+          </div>
+          <div>
+            <div style="font-size:18px;font-weight:800;letter-spacing:-0.01em;">TraceCare</div>
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:#C0CBF5;">Clinical AI Workspace</div>
+          </div>
+        </div>
+        <div class="cover-kicker">Technical Architecture &amp; Project Documentation</div>
+        <h1 class="cover-title">TraceCare<br />Project Report</h1>
+        <p class="cover-subtitle">
+          Comprehensive specification covering project structure, technology stack, system architecture, end-to-end clinical workflow, flagship features, and security controls.
+        </p>
+        <div class="cover-tagline">“The AI remembers. The doctor decides.”</div>
+      </div>
+
+      <div class="cover-body">
+        <div class="cover-stats">
+          <div class="stat-box">
+            <div class="stat-num">14</div>
+            <div class="stat-lbl">Application Routes</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num">3</div>
+            <div class="stat-lbl">RBAC User Roles</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num">3</div>
+            <div class="stat-lbl">Languages (EN/HI/MR)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num">0</div>
+            <div class="stat-lbl">External APIs Required</div>
+          </div>
+        </div>
+
+        <div class="meta-grid">
+          <div class="meta-item">
+            <label>Application Name &amp; Version</label>
+            <span>TraceCare v1.0.0 (React 18 + TypeScript)</span>
+          </div>
+          <div class="meta-item">
+            <label>Report Generated</label>
+            <span>December 25, 2026</span>
+          </div>
+          <div class="meta-item">
+            <label>Architecture Pattern</label>
+            <span>Client-Side SPA · Zero-Backend Prototype</span>
+          </div>
+          <div class="meta-item">
+            <label>Repository</label>
+            <span>github.com/Sahil-Dhurde/Tracecare</span>
+          </div>
+          <div class="meta-item">
+            <label>Design System</label>
+            <span>Twilight Indigo &amp; Pearl Mist · 3D Spatial UI</span>
+          </div>
+          <div class="meta-item">
+            <label>Persistence &amp; Security</label>
+            <span>localStorage · Web Crypto PBKDF2-SHA256</span>
+          </div>
+        </div>
+
+        <div class="card card-jade">
+          <h4>Executive Summary</h4>
+          <p>
+            <strong>TraceCare</strong> is a high-fidelity healthcare web application designed to eliminate fragmented patient context, prevent medication reconciliation errors, and empower both doctors and families. Every AI-generated summary and SOAP note stays strictly grounded with clickable source citations, while safety conflicts require explicit physician sign-off. The platform combines live multilingual voice capture (English, Hindi, Marathi), a full-featured Medicine &amp; Adherence Hub with Caregiver Sync, risk-prioritized queues, a “Since Last Visit” timeline diff, and a standards-compliant scannable ISO/IEC 18004 QR care sheet.
+          </p>
+        </div>
+
+        <div class="cover-toc">
+          <h3>Report Contents</h3>
+          <div class="toc-grid">
+            <div class="toc-row"><span>1. Project Structure &amp; Codebase Map</span><b>Page 2</b></div>
+            <div class="toc-row"><span>2. Technology Stack &amp; Browser APIs</span><b>Page 3</b></div>
+            <div class="toc-row"><span>3. Architecture &amp; End-to-End Workflow</span><b>Page 4</b></div>
+            <div class="toc-row"><span>4. Complete Feature &amp; Module Catalog</span><b>Page 5</b></div>
+            <div class="toc-row"><span>5. Security, Accounts &amp; Setup Roadmap</span><b>Page 6</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cover-footer">
+        <span>TraceCare Technical Report · Synthetic Demonstration Dataset</span>
+        <span>Page 1 of 6</span>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: PROJECT STRUCTURE ==================== -->
+    <section class="page">
+      <div class="page-header">
+        <span class="ph-left">TRACECARE · TECHNICAL PROJECT REPORT</span>
+        <span class="ph-right">Section 1 · Project Structure</span>
+      </div>
+
+      <h2 class="sec-title"><span class="sec-num">1</span> Project Structure &amp; Organization</h2>
+      <p class="sec-lead">
+        TraceCare follows a modular, feature-oriented React + TypeScript architecture separating domain types, synthetic clinical data, state context, reusable UI components, page modules, and zero-dependency client-side engines.
+      </p>
+
+      <pre class="tree"><span class="dir">Tracecare/</span>
+├── index.html                           <span class="cmt"># SPA entry HTML &amp; Inter typography loader</span>
+├── package.json                         <span class="cmt"># Dependencies, TypeScript &amp; Vite build scripts</span>
+├── postcss.config.js                    <span class="cmt"># PostCSS + Tailwind pipeline</span>
+├── tailwind.config.js                   <span class="cmt"># Twilight Indigo &amp; Pearl Mist color tokens &amp; shadows</span>
+├── tsconfig.json                        <span class="cmt"># Strict TypeScript compiler config</span>
+├── vite.config.ts                       <span class="cmt"># Vite React bundling configuration</span>
+├── README.md                            <span class="cmt"># Quick start, pitch script &amp; default credentials</span>
+├── <span class="dir">docs/</span>
+│   └── TraceCare-Project-Report.html    <span class="cmt"># Self-contained printable A4 PDF report</span>
+└── <span class="dir">src/</span>
+    ├── main.tsx                         <span class="cmt"># ReactDOM root mount, BrowserRouter &amp; ErrorBoundary</span>
+    ├── App.tsx                          <span class="cmt"># Route table &amp; RoleGuard RBAC protection</span>
+    ├── index.css                        <span class="cmt"># Global 3D spatial CSS, aurora canvas &amp; @media print</span>
+    ├── <span class="dir">types/</span>
+    │   └── index.ts                     <span class="cmt"># Strongly typed clinical, auth, adherence &amp; audit schemas</span>
+    ├── <span class="dir">context/</span>
+    │   └── TraceCareContext.tsx         <span class="cmt"># Centralized state store, actions &amp; localStorage sync</span>
+    ├── <span class="dir">data/</span>
+    │   ├── seedData.ts                  <span class="cmt"># 5 synthetic patients, docs, conflicts, reminders &amp; logs</span>
+    │   ├── transcripts.ts               <span class="cmt"># Trilingual (EN/HI/MR) speaker-labelled consultation</span>
+    │   └── i18n.ts                      <span class="cmt"># Multilingual Patient Portal UI dictionary</span>
+    ├── <span class="dir">utils/</span>
+    │   ├── security.ts                  <span class="cmt"># PBKDF2-SHA256 hashing, OTP, lockout &amp; PII masking</span>
+    │   ├── speech.ts                    <span class="cmt"># Web Speech STT, Web Audio meter, TTS &amp; clinical tagger</span>
+    │   ├── filePreview.ts               <span class="cmt"># Client-side FileReader preview for uploaded reports</span>
+    │   ├── adherence.ts                 <span class="cmt"># Web Notifications, refill ₹ estimator &amp; 28-day heatmap</span>
+    │   ├── qrCode.ts                    <span class="cmt"># ISO/IEC 18004 QR encoder (GF(256) RS, V1–V6)</span>
+    │   └── riskScore.ts                 <span class="cmt"># 0–100 clinical urgency prioritization engine</span>
+    ├── <span class="dir">components/</span>
+    │   ├── Layout.tsx                   <span class="cmt"># Responsive shell, 3D depth grid, orbs &amp; idle lock</span>
+    │   ├── Sidebar.tsx                  <span class="cmt"># Role-scoped navigation with live conflict/stock badges</span>
+    │   ├── TopBar.tsx                   <span class="cmt"># Patient switcher, Ctrl+K, alerts, role &amp; Pitch Guide</span>
+    │   ├── RoleGuard.tsx                <span class="cmt"># Strict RBAC route protection barrier</span>
+    │   ├── ErrorBoundary.tsx            <span class="cmt"># Graceful crash fallback with safe workspace reset</span>
+    │   ├── TiltCard.tsx                 <span class="cmt"># Interactive 3D perspective card with glare &amp; shadows</span>
+    │   ├── PatientBanner.tsx            <span class="cmt"># Persistent patient context, allergy &amp; consent bar</span>
+    │   ├── JourneyStepper.tsx           <span class="cmt"># End-to-end clinical workflow progress indicator</span>
+    │   ├── StatusBadge.tsx              <span class="cmt"># Semantic color-coded pill badges</span>
+    │   ├── CitationBadge.tsx            <span class="cmt"># Clickable evidence anchor chips ([Visit Note, p.1])</span>
+    │   ├── SourceViewerModal.tsx        <span class="cmt"># Highlighted document evidence inspection drawer</span>
+    │   ├── PrintableCareSheetModal.tsx  <span class="cmt"># Branded Rx/care sheet PDF with scannable QR</span>
+    │   ├── TimelineDiffCard.tsx         <span class="cmt"># Side-by-side “Since Last Visit” comparison card</span>
+    │   ├── CommandPalette.tsx           <span class="cmt"># RBAC-scoped Ctrl+K instant search &amp; jump modal</span>
+    │   ├── SessionLockModal.tsx         <span class="cmt"># Password unlock overlay for idle auto-lock</span>
+    │   └── HackathonTourDrawer.tsx      <span class="cmt"># 3-minute guided pitch drawer with live stopwatch</span>
+    └── <span class="dir">pages/</span>
+        ├── LoginPage.tsx                <span class="cmt"># Sign in, Sign up, 2FA OTP &amp; Forgot Password recovery</span>
+        ├── DoctorDashboard.tsx          <span class="cmt"># Urgency queue, KPI tilt cards, queue chart &amp; CRUD</span>
+        ├── PatientRecordPage.tsx        <span class="cmt"># Demographics, allergies, meds, uploads &amp; timeline</span>
+        ├── AiSummaryPage.tsx            <span class="cmt"># Cited clinical summary generator &amp; export preview</span>
+        ├── ConsultationMemoryPage.tsx   <span class="cmt"># Consent gate, Live Mic + Replay &amp; TTS transcript</span>
+        ├── SoapNotesPage.tsx            <span class="cmt"># Editable S/O/A/P draft, sign-off &amp; version history</span>
+        ├── AskRecordPage.tsx            <span class="cmt"># Evidence-grounded record Q&amp;A with fallback guard</span>
+        ├── SafetyConflictsPage.tsx      <span class="cmt"># Side-by-side document conflict verification</span>
+        ├── PatientPortalPage.tsx        <span class="cmt"># Multilingual patient hub, voice intake &amp; tracker</span>
+        ├── MedicineTrackerPage.tsx      <span class="cmt"># Flagship adherence hub: snooze, caregiver &amp; heatmap</span>
+        ├── FollowUpRemindersPage.tsx    <span class="cmt"># Dual-gate reminder workflow &amp; delivery logs</span>
+        ├── HealthProgressPage.tsx       <span class="cmt"># Recorded trends, adherence &amp; illustrative forecast</span>
+        ├── AdminDashboardPage.tsx       <span class="cmt"># Urgency queue, consents, roles &amp; CSV audit export</span>
+        └── SecurityCenterPage.tsx       <span class="cmt"># 2FA, idle timeout, RBAC, PII mask &amp; login history</span></pre>
+
+      <h3 class="sub-title">Design Principles Behind This Layout</h3>
+      <div class="grid-3">
+        <div class="card card-indigo">
+          <h4>Single Source of Truth</h4>
+          <p><code>TraceCareContext.tsx</code> keeps patients, conflicts, consents, SOAP notes, adherence checklists, reminders, and audit logs synchronized instantly across every route and role.</p>
+        </div>
+        <div class="card card-jade">
+          <h4>Pure Client Utilities</h4>
+          <p>Heavy logic—cryptography, QR encoding, risk scoring, speech parsing, and refill math—lives in framework-free modules inside <code>src/utils/</code> for clean reuse and strict typing.</p>
+        </div>
+        <div class="card card-amber">
+          <h4>Zero-Config Portability</h4>
+          <p>All 5 synthetic patient records, multilingual scripts, and security credentials run locally via <code>localStorage</code> key <code>tracecare_workspace_v5</code> with one-click reset.</p>
+        </div>
+      </div>
+
+      <h3 class="sub-title">Seeded Synthetic Patient Cohort</h3>
+      <table>
+        <thead>
+          <tr><th>Patient</th><th>MRN</th><th>Primary Conditions</th><th>Key Demo Highlight</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Aarav Mehta</strong></td><td><code>TC-2026-1042</code></td><td>Type 2 Diabetes, Stage 1 HTN</td><td>Flagship story: Metformin 500 vs 1000 mg conflict, low pill stock, trilingual transcript &amp; forecast band</td></tr>
+          <tr><td><strong>Meera Joshi</strong></td><td><code>TC-2026-1088</code></td><td>Hypothyroidism, Iron Anemia</td><td>TSH &amp; hemoglobin recovery review, supplement spacing instructions</td></tr>
+          <tr><td><strong>Vikram Nair</strong></td><td><code>TC-2026-1114</code></td><td>Post-PCI Stent, Dyslipidemia</td><td>Secondary safety conflict: external Ibuprofen 400 mg vs NSAID sensitivity &amp; Aspirin</td></tr>
+          <tr><td><strong>Priya Kulkarni</strong></td><td><code>TC-2026-1160</code></td><td>Seasonal Asthma, Migraine</td><td>Preventive pulmonology baseline with peak flow tracking &amp; NKDA</td></tr>
+          <tr><td><strong>Rajesh Patil</strong></td><td><code>TC-2026-1203</code></td><td>Elevated BP, Pre-Diabetes</td><td>New baseline monitoring &amp; DASH lifestyle counseling</td></tr>
+        </tbody>
+      </table>
+
+      <div class="page-footer">
+        <span>TraceCare · Section 1: Project Structure</span>
+        <span>Page 2 of 6</span>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: TECHNOLOGY STACK ==================== -->
+    <section class="page">
+      <div class="page-header">
+        <span class="ph-left">TRACECARE · TECHNICAL PROJECT REPORT</span>
+        <span class="ph-right">Section 2 · Technology Stack</span>
+      </div>
+
+      <h2 class="sec-title"><span class="sec-num">2</span> Technology Used &amp; Engineering Stack</h2>
+      <p class="sec-lead">
+        Built on a lightweight, modern React + TypeScript toolchain paired with native browser APIs and custom zero-dependency engines to achieve real functionality without a backend server or paid keys.
+      </p>
+
+      <h3 class="sub-title">Core Dependencies (<code>package.json</code>)</h3>
+      <table>
+        <thead>
+          <tr><th>Layer</th><th>Technology</th><th>Version</th><th>Purpose in TraceCare</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>UI Framework</strong></td><td>React &amp; React DOM</td><td><code>18.3.1</code></td><td>Declarative component architecture, hooks, refs, and context state management</td></tr>
+          <tr><td><strong>Language</strong></td><td>TypeScript</td><td><code>5.6.3</code></td><td>Compile-time safety across clinical records, RBAC, adherence, and audit logs</td></tr>
+          <tr><td><strong>Bundler &amp; Dev</strong></td><td>Vite + Plugin React</td><td><code>5.4.11</code></td><td>Instant HMR development server and optimized production bundle generation</td></tr>
+          <tr><td><strong>Routing</strong></td><td>React Router DOM</td><td><code>6.28.0</code></td><td>Client-side navigation across 14 modules with dynamic <code>/patients/:id</code> &amp; guards</td></tr>
+          <tr><td><strong>Styling</strong></td><td>Tailwind CSS + PostCSS</td><td><code>3.4.15</code></td><td>Custom Twilight Indigo &amp; Pearl Mist palette, utility tokens &amp; responsive grid</td></tr>
+          <tr><td><strong>Data Visualization</strong></td><td>Recharts</td><td><code>2.13.3</code></td><td>Queue breakdown bars, HbA1c/glucose/BP lines, adherence bars &amp; forecast range band</td></tr>
+          <tr><td><strong>Iconography</strong></td><td>Lucide React</td><td><code>0.460.0</code></td><td>Crisp, consistent healthcare &amp; UI vector icons throughout navigation and cards</td></tr>
+        </tbody>
+      </table>
+
+      <h3 class="sub-title">Native Browser APIs Utilized</h3>
+      <div class="grid-2">
+        <div class="card card-white">
+          <h4>Web Crypto API (<code>crypto.subtle</code>)</h4>
+          <p>Client-side <strong>PBKDF2-SHA256</strong> password hashing with <strong>100,000 iterations</strong>, cryptographically random 16-byte per-user salts, secure OTP generation, and constant-time digest comparison.</p>
+        </div>
+        <div class="card card-white">
+          <h4>Web Speech API (STT &amp; TTS)</h4>
+          <p>Live local dictation via <code>SpeechRecognition</code> and spoken read-aloud playback via <code>speechSynthesis</code> across <code>en-IN</code>, <code>hi-IN</code>, and <code>mr-IN</code> with automatic fallback presets.</p>
+        </div>
+        <div class="card card-white">
+          <h4>Web Audio API (<code>AnalyserNode</code>)</h4>
+          <p>Real-time microphone frequency analysis feeding 18–24 live waveform bars during Voice Intake and Consultation Memory capture, with strict stream cleanup on unmount.</p>
+        </div>
+        <div class="card card-white">
+          <h4>Web Notifications API</h4>
+          <p>Native desktop/browser pop-up reminders triggered by <strong>Smart Snooze</strong> countdown timers (<code>10s Demo</code>, <code>15m</code>, <code>30m</code>, <code>1h</code>) after explicit user permission.</p>
+        </div>
+        <div class="card card-white">
+          <h4>FileReader &amp; Blob APIs</h4>
+          <p>Reads real local <code>.txt</code>, <code>.csv</code>, <code>.json</code>, <code>.md</code>, and <code>.log</code> uploads directly into the Source Viewer; powers formula-safe CSV audit export and clinical summary downloads.</p>
+        </div>
+        <div class="card card-white">
+          <h4>CSS Print Engine &amp; Clipboard</h4>
+          <p>Dedicated <code>@media print</code> isolation exports only the white branded Prescription &amp; Care Sheet letterhead to PDF. Clipboard API enables one-click verification hash copying.</p>
+        </div>
+      </div>
+
+      <h3 class="sub-title">Custom Zero-Dependency Engines (<code>src/utils/</code>)</h3>
+      <table>
+        <thead>
+          <tr><th>Engine Module</th><th>Algorithm / Technique</th><th>Deliverable</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>ISO/IEC 18004 QR Encoder</strong><br /><code>qrCode.ts</code></td>
+            <td>Byte mode (ECC Level L), <code>GF(256)</code> Reed-Solomon error correction (poly <code>0x11D</code>), <code>BCH(15,5)</code> format bits (<code>0x5412</code>), Figure 25 layout &amp; 8-mask penalty scoring</td>
+            <td>Real scannable SVG QR codes (Versions 1–6, up to 134 UTF-8 bytes) with 4-module quiet zone &amp; zoom modal</td>
+          </tr>
+          <tr>
+            <td><strong>Clinical Urgency Scorer</strong><br /><code>riskScore.ts</code></td>
+            <td>Weighted heuristic (0–100) combining unresolved conflicts (+36 each), skipped doses (+14), critical stock ≤3d (+12), overdue labs (+10), pending SOAP (+8), risk &amp; allergies</td>
+            <td>Actionable <code>Critical</code>, <code>High</code>, <code>Standard</code>, and <code>Routine</code> queue sorting with reason chips</td>
+          </tr>
+          <tr>
+            <td><strong>Adherence &amp; Refill Engine</strong><br /><code>adherence.ts</code></td>
+            <td>Supply depletion projection from <code>pillsRemaining / dosesPerDay</code>, 30-day strip rounding, deterministic 28-day heatmap sync &amp; badge milestone evaluator</td>
+            <td>Run-out date predictions, ₹ monthly refill cost estimates, streak counters &amp; Gentle Recovery triggers</td>
+          </tr>
+          <tr>
+            <td><strong>Clinical Signal Tagger</strong><br /><code>speech.ts</code></td>
+            <td>Multilingual regex detection for duration hints (EN/HI/MR) and semantic utterance tagging (<code>Safety</code>, <code>Allergy</code>, <code>Medication</code>, <code>Plan</code>, <code>Symptom</code>)</td>
+            <td>Auto-extracted intake durations &amp; live tagged consultation transcript lines</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3 class="sub-title">Visual Design System &amp; 3D Spatial UI</h3>
+      <div class="card card-indigo">
+        <div class="grid-3" style="margin-bottom:0;">
+          <div>
+            <h4>Color Palette</h4>
+            <p><strong>Midnight Indigo</strong> <code>#1A2145</code> headings · <strong>Sapphire-Indigo</strong> <code>#4457D4</code> primary · <strong>Pearl Slate</strong> <code>#F4F5FB</code> canvas · <strong>Jade Mint</strong> <code>#188F71</code> approvals · <strong>Apricot Gold</strong> <code>#D98422</code> snooze/warnings · <strong>Coral Berry</strong> <code>#BA355B</code> conflicts.</p>
+          </div>
+          <div>
+            <h4>3D Depth Effects</h4>
+            <p>Layered top bevels &amp; bottom lips on cards/buttons, interactive <code>TiltCard</code> cursor perspective with specular glare, extruded glossy <code>.tc-icon-3d</code> badges, raised active nav pills, perspective floor grid (<code>.tc-depth-grid</code>) &amp; aurora orbs.</p>
+          </div>
+          <div>
+            <h4>Accessibility &amp; Polish</h4>
+            <p>Full <code>@media (prefers-reduced-motion: reduce)</code> fallback disables float/tilt animations automatically. Crisp high-contrast `#000`/`#FFF` QR output ensures fast phone camera locking.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-footer">
+        <span>TraceCare · Section 2: Technology Stack</span>
+        <span>Page 3 of 6</span>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: ARCHITECTURE & WORKFLOW ==================== -->
+    <section class="page">
+      <div class="page-header">
+        <span class="ph-left">TRACECARE · TECHNICAL PROJECT REPORT</span>
+        <span class="ph-right">Section 3 · Architecture &amp; Workflow</span>
+      </div>
+
+      <h2 class="sec-title"><span class="sec-num">3</span> System Architecture &amp; Clinical Workflow</h2>
+      <p class="sec-lead">
+        TraceCare uses a reactive unidirectional client architecture where every clinical interaction updates the shared context, persists to <code>localStorage</code>, and appends a traceable audit log entry.
+      </p>
+
+      <h3 class="sub-title">High-Level Layered Architecture</h3>
+      <div class="diagram-box">
+        <svg viewBox="0 0 740 210" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TraceCare Layered Architecture Diagram">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#4457D4"/>
+            </marker>
+          </defs>
+          <!-- Layer 1: Presentation -->
+          <rect x="14" y="14" width="712" height="50" rx="10" fill="#EEF1FD" stroke="#98A8EC" stroke-width="1.2"/>
+          <text x="28" y="31" font-size="9" font-weight="800" fill="#2C3891">PRESENTATION &amp; RBAC LAYER (14 Routes + RoleGuard + 3D Spatial UI)</text>
+          <rect x="28" y="38" width="128" height="20" rx="5" fill="#FFFFFF" stroke="#C0CBF5"/>
+          <text x="92" y="51" font-size="8.5" font-weight="700" text-anchor="middle" fill="#1A2145">Doctor Workspace</text>
+          <rect x="166" y="38" width="128" height="20" rx="5" fill="#FFFFFF" stroke="#C0CBF5"/>
+          <text x="230" y="51" font-size="8.5" font-weight="700" text-anchor="middle" fill="#1A2145">Patient Portal (i18n)</text>
+          <rect x="304" y="38" width="140" height="20" rx="5" fill="#FFFFFF" stroke="#C0CBF5"/>
+          <text x="374" y="51" font-size="8.5" font-weight="700" text-anchor="middle" fill="#1A2145">Medicine &amp; Caregiver</text>
+          <rect x="454" y="38" width="124" height="20" rx="5" fill="#FFFFFF" stroke="#C0CBF5"/>
+          <text x="516" y="51" font-size="8.5" font-weight="700" text-anchor="middle" fill="#1A2145">Admin &amp; Audit</text>
+          <rect x="588" y="38" width="124" height="20" rx="5" fill="#FFFFFF" stroke="#C0CBF5"/>
+          <text x="650" y="51" font-size="8.5" font-weight="700" text-anchor="middle" fill="#1A2145">Security Center</text>
+
+          <!-- Arrows -->
+          <line x1="200" y1="64" x2="200" y2="82" stroke="#4457D4" stroke-width="1.6" marker-end="url(#arr)"/>
+          <line x1="370" y1="64" x2="370" y2="82" stroke="#4457D4" stroke-width="1.6" marker-end="url(#arr)"/>
+          <line x1="540" y1="64" x2="540" y2="82" stroke="#4457D4" stroke-width="1.6" marker-end="url(#arr)"/>
+
+          <!-- Layer 2: State & Domain Engines -->
+          <rect x="14" y="84" width="440" height="58" rx="10" fill="#1A2145"/>
+          <text x="28" y="102" font-size="9" font-weight="800" fill="#A9E7D0">STATE ORCHESTRATOR · TraceCareContext.tsx</text>
+          <text x="28" y="117" font-size="8.4" fill="#DDE3FA">Patients · Appointments · Consents · Transcripts · SOAP Versions · Conflicts</text>
+          <text x="28" y="130" font-size="8.4" fill="#DDE3FA">Adherence Doses · Reminders · Delivery Logs · Sessions · Audit Trail</text>
+
+          <rect x="468" y="84" width="258" height="58" rx="10" fill="#EEFAF5" stroke="#72D5B3" stroke-width="1.2"/>
+          <text x="482" y="102" font-size="9" font-weight="800" fill="#135B49">PURE CLIENT ENGINES (src/utils/)</text>
+          <text x="482" y="117" font-size="8.3" fill="#181D36">security.ts · speech.ts · filePreview.ts</text>
+          <text x="482" y="130" font-size="8.3" fill="#181D36">adherence.ts · qrCode.ts · riskScore.ts</text>
+
+          <line x1="454" y1="113" x2="466" y2="113" stroke="#4457D4" stroke-width="1.6" marker-end="url(#arr)"/>
+
+          <!-- Arrows to persistence/browser -->
+          <line x1="234" y1="142" x2="234" y2="158" stroke="#4457D4" stroke-width="1.6" marker-end="url(#arr)"/>
+          <line x1="597" y1="142" x2="597" y2="158" stroke="#4457D4" stroke-width="1.6" marker-end="url(#arr)"/>
+
+          <!-- Layer 3: Browser APIs & Storage -->
+          <rect x="14" y="160" width="350" height="40" rx="9" fill="#FFF8EE" stroke="#F3BA6F" stroke-width="1.2"/>
+          <text x="28" y="177" font-size="8.8" font-weight="800" fill="#7C4216">LOCAL PERSISTENCE</text>
+          <text x="28" y="190" font-size="8.3" fill="#5E3819">localStorage (tracecare_workspace_v5) + Synthetic Seed Hydration</text>
+
+          <rect x="378" y="160" width="348" height="40" rx="9" fill="#FDF2F5" stroke="#EB9AB2" stroke-width="1.2"/>
+          <text x="392" y="177" font-size="8.8" font-weight="800" fill="#802641">NATIVE BROWSER APIs</text>
+          <text x="392" y="190" font-size="8.3" fill="#6C243A">Web Crypto · Web Speech · Web Audio · Notifications · FileReader · Print</text>
+        </svg>
+      </div>
+
+      <h3 class="sub-title">End-to-End 7-Stage Clinical Workflow</h3>
+      <div class="diagram-box">
+        <svg viewBox="0 0 740 120" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="7-Stage End-to-End Clinical Workflow">
+          <defs>
+            <marker id="warr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#606891"/>
+            </marker>
+          </defs>
+          <!-- Row 1 (Steps 1-4) -->
+          <rect x="10" y="10" width="160" height="44" rx="9" fill="#EEF1FD" stroke="#6E81E1"/>
+          <text x="20" y="26" font-size="8.5" font-weight="800" fill="#2C3891">1. PATIENT INTAKE</text>
+          <text x="20" y="40" font-size="8" fill="#323957">Multilingual voice/form intake</text>
+          <text x="20" y="49" font-size="7.5" fill="#606891">/portal · Report upload</text>
+
+          <line x1="170" y1="32" x2="191" y2="32" stroke="#606891" stroke-width="1.5" marker-end="url(#warr)"/>
+
+          <rect x="193" y="10" width="160" height="44" rx="9" fill="#EEFAF5" stroke="#3FBD95"/>
+          <text x="203" y="26" font-size="8.5" font-weight="800" fill="#135B49">2. CONSENT GATE</text>
+          <text x="203" y="40" font-size="8" fill="#323957">Explicit recording opt-in</text>
+          <text x="203" y="49" font-size="7.5" fill="#606891">Blocks mic until active</text>
+
+          <line x1="353" y1="32" x2="374" y2="32" stroke="#606891" stroke-width="1.5" marker-end="url(#warr)"/>
+
+          <rect x="376" y="10" width="160" height="44" rx="9" fill="#EEF1FD" stroke="#6E81E1"/>
+          <text x="386" y="26" font-size="8.5" font-weight="800" fill="#2C3891">3. VOICE MEMORY</text>
+          <text x="386" y="40" font-size="8" fill="#323957">Live Mic STT or Replay Sample</text>
+          <text x="386" y="49" font-size="7.5" fill="#606891">/consultation · Auto-tagged</text>
+
+          <line x1="536" y1="32" x2="557" y2="32" stroke="#606891" stroke-width="1.5" marker-end="url(#warr)"/>
+
+          <rect x="559" y="10" width="170" height="44" rx="9" fill="#EEF1FD" stroke="#6E81E1"/>
+          <text x="569" y="26" font-size="8.5" font-weight="800" fill="#2C3891">4. CITED SUMMARY</text>
+          <text x="569" y="40" font-size="8" fill="#323957">Clickable source evidence</text>
+          <text x="569" y="49" font-size="7.5" fill="#606891">/summary · SourceViewerModal</text>
+
+          <!-- Connector down -->
+          <path d="M 644 54 L 644 62 L 90 62 L 90 68" fill="none" stroke="#606891" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#warr)"/>
+
+          <!-- Row 2 (Steps 5-7) -->
+          <rect x="10" y="70" width="225" height="42" rx="9" fill="#FDF2F5" stroke="#DC698C"/>
+          <text x="20" y="86" font-size="8.5" font-weight="800" fill="#802641">5. SAFETY &amp; CONFLICT VERIFICATION</text>
+          <text x="20" y="99" font-size="8" fill="#323957">Side-by-side doc diff · Manual MD decision</text>
+
+          <line x1="235" y1="91" x2="256" y2="91" stroke="#606891" stroke-width="1.5" marker-end="url(#warr)"/>
+
+          <rect x="258" y="70" width="225" height="42" rx="9" fill="#FFF8EE" stroke="#E99B3E"/>
+          <text x="268" y="86" font-size="8.5" font-weight="800" fill="#7C4216">6. SOAP DRAFT &amp; DOCTOR SIGN-OFF</text>
+          <text x="268" y="99" font-size="8" fill="#323957">Edit/Approve/Reject · Unlocks Care Plan</text>
+
+          <line x1="483" y1="91" x2="504" y2="91" stroke="#606891" stroke-width="1.5" marker-end="url(#warr)"/>
+
+          <rect x="506" y="70" width="223" height="42" rx="9" fill="#EEFAF5" stroke="#22A57E"/>
+          <text x="516" y="86" font-size="8.5" font-weight="800" fill="#135B49">7. REMINDERS, TRACKER &amp; QR PDF</text>
+          <text x="516" y="99" font-size="8" fill="#323957">Dual-gate alerts · Caregiver · Scannable QR</text>
+        </svg>
+      </div>
+
+      <h3 class="sub-title">Detailed Workflow Mechanics</h3>
+      <div class="grid-2">
+        <div class="card card-white">
+          <h4>Human-in-the-Loop Clinical Safety</h4>
+          <ul>
+            <li>AI never issues a confirmed diagnosis or automatic dose change.</li>
+            <li>Every claim in <strong>AI Summary</strong> and <strong>Ask Record</strong> displays a clickable <code>CitationRef</code> opening the exact highlighted passage.</li>
+            <li>When records lack evidence, <strong>Ask Record</strong> explicitly returns an insufficient-evidence notice instead of hallucinating.</li>
+          </ul>
+        </div>
+        <div class="card card-white">
+          <h4>Dual-Gate Follow-Up Reminders</h4>
+          <ul>
+            <li><strong>Gate 1 — Doctor Approval:</strong> Clinician verifies and approves the scheduled reminder item.</li>
+            <li><strong>Gate 2 — Patient Confirmation:</strong> Patient confirms acceptance (respecting active reminder consent).</li>
+            <li>Only when both gates pass can a simulated SMS, In-App, or Email delivery be queued and recorded in audit logs.</li>
+          </ul>
+        </div>
+        <div class="card card-white">
+          <h4>Patient Timeline Diff (“Since Last Visit”)</h4>
+          <ul>
+            <li>Automatically compares the previous recorded measurement set against today’s vitals/labs (<code>HbA1c</code>, fasting glucose, BP, weight).</li>
+            <li>Surfaces new intake complaints, baseline medications, and open cross-document conflicts side-by-side on both Doctor Dashboard and Patient Record.</li>
+          </ul>
+        </div>
+        <div class="card card-white">
+          <h4>Urgency-Driven Queue Prioritization</h4>
+          <ul>
+            <li>Both <strong>Doctor Dashboard</strong> and <strong>Admin Queue</strong> toggle between <code>Urgency</code> and <code>Time</code> sorting.</li>
+            <li>Patients with unresolved conflicts, missed doses, critical low stock (≤3 days), or overdue labs rise automatically to the top with reason chips.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 class="sub-title">Auditability &amp; Data Flow</h3>
+      <p>
+        Every state-changing action—sign-ins, lockouts, consent flips, live voice utterances, summary generations, conflict resolutions, SOAP approvals, dose check-ins, caregiver notes, refill requests, and Care Sheet PDF exports—invokes <code>makeAuditEntry()</code> to append an immutable timestamped record containing actor, role, patient, module, severity, and details.
+      </p>
+
+      <div class="page-footer">
+        <span>TraceCare · Section 3: Architecture &amp; Workflow</span>
+        <span>Page 4 of 6</span>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 5: COMPLETE FEATURES ==================== -->
+    <section class="page">
+      <div class="page-header">
+        <span class="ph-left">TRACECARE · TECHNICAL PROJECT REPORT</span>
+        <span class="ph-right">Section 4 · Features &amp; Modules</span>
+      </div>
+
+      <h2 class="sec-title"><span class="sec-num">4</span> Complete Feature &amp; Module Catalog</h2>
+      <p class="sec-lead">
+        All 14 application routes are fully functional with persistent state, loading states, empty-state handling, and RBAC enforcement.
+      </p>
+
+      <table>
+        <thead>
+          <tr><th style="width:19%;">Module / Route</th><th style="width:14%;">Access</th><th>Core Capabilities &amp; Highlights</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Login &amp; Auth</strong><br /><code>/login</code></td><td><span class="pill pill-slate">Public</span></td><td>Email/password sign-in, quick role pills, Create Account, 6-digit 2FA OTP, Forgot Password OTP recovery &amp; brute-force lockout (5 attempts / 60s)</td></tr>
+          <tr><td><strong>Doctor Dashboard</strong><br /><code>/doctor</code></td><td><span class="pill pill-indigo">Doctor · Admin</span></td><td>3D tilt KPI cards, safety conflict alert banner, <strong>Urgency / Time</strong> prioritized queue, queue breakdown chart, patient search, Timeline Diff, Care Sheet PDF &amp; New Patient / Book Visit modals</td></tr>
+          <tr><td><strong>Patient Record</strong><br /><code>/patients/:id</code></td><td><span class="pill pill-jade">All Roles*</span></td><td>Demographics with PII masking toggle, Timeline Diff, allergy &amp; medication CRUD, report file uploads (<code>FileReader</code> preview), Source Viewer &amp; filterable health timeline</td></tr>
+          <tr><td><strong>AI Clinical Summary</strong><br /><code>/summary</code></td><td><span class="pill pill-jade">All Roles*</span></td><td>Simulated multi-step synthesis across overview, history, changes, medications &amp; follow-ups; clickable citations on every fact; consent toggle; preview &amp; <code>.txt</code> export</td></tr>
+          <tr><td><strong>Consultation Memory</strong><br /><code>/consultation</code></td><td><span class="pill pill-indigo">Doctor · Admin</span></td><td>Mandatory consent gate locking recorder; <strong>Live Mic</strong> (Web Speech + Web Audio meter + speaker toggle) vs <strong>Replay Sample</strong>; EN/HI/MR switch; search, bookmarks &amp; per-line TTS</td></tr>
+          <tr><td><strong>SOAP Notes</strong><br /><code>/soap</code></td><td><span class="pill pill-indigo">Doctor · Admin</span></td><td>Draft S/O/A/P generation from transcript, inline editing, Save Edits, Reject with reason, <strong>Approve &amp; Sign</strong> (unlocks portal care plan), version history &amp; Care Sheet PDF</td></tr>
+          <tr><td><strong>Ask Patient Record</strong><br /><code>/ask</code></td><td><span class="pill pill-jade">All Roles*</span></td><td>Record-grounded chat interface with suggested prompts, dynamic patient-specific answers, clickable source citations &amp; safe insufficient-evidence response</td></tr>
+          <tr><td><strong>Safety &amp; Conflicts</strong><br /><code>/safety</code></td><td><span class="pill pill-indigo">Doctor · Admin</span></td><td>Side-by-side comparison across conflicting clinical docs (e.g., Metformin 500 vs 1000 mg; Ibuprofen vs NSAID sensitivity). Requires manual physician verification note</td></tr>
+          <tr><td><strong>Patient Portal</strong><br /><code>/portal</code></td><td><span class="pill pill-jade">All Roles*</span></td><td>Full EN/HI/MR UI switching; appointments; TTS care instructions; <strong>Voice Intake Studio</strong> with presets &amp; duration hint; consent manager; searchable health memories &amp; report uploads</td></tr>
+          <tr><td><strong>Medicine &amp; Adherence</strong><br /><code>/adherence</code></td><td><span class="pill pill-jade">All Roles*</span></td><td>Flagship adherence hub (detailed below): Smart Snooze alerts, Caregiver Sync, Refill Cost ₹ Estimator, 28-day heatmap, streak badges &amp; Gentle Recovery</td></tr>
+          <tr><td><strong>Follow-Up Reminders</strong><br /><code>/reminders</code></td><td><span class="pill pill-jade">All Roles*</span></td><td>Appointment, Lab Test, Medicine &amp; Renewal reminders with dual-gate approval enforcement, create-draft form &amp; simulated delivery history log</td></tr>
+          <tr><td><strong>Health Progress</strong><br /><code>/progress</code></td><td><span class="pill pill-jade">All Roles*</span></td><td>HbA1c, glucose, BP &amp; weight trends; add synthetic measurement; 7-day adherence chart; illustrative non-clinical predicted-vs-actual forecast band</td></tr>
+          <tr><td><strong>Admin &amp; Audit</strong><br /><code>/admin</code></td><td><span class="pill pill-indigo">Admin · Doctor</span></td><td>Filterable Access Audit Logs + formula-safe CSV export, urgency-sorted Appointment Queue, Consent Records, Note Approval Status, User Roles &amp; Delivery Logs</td></tr>
+          <tr><td><strong>Security Center</strong><br /><code>/security</code></td><td><span class="pill pill-jade">All Roles*</span></td><td>Password change, per-user 2FA toggles, Clear Lockout control, idle timeout (<code>5/15/30 min</code>), Strict RBAC switch, PII masking toggle, active session token &amp; sign-in history</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:8.5px;color:var(--slate-500);margin-top:-6px;">*When Strict RBAC is enabled, Patient role access is scoped strictly to the signed-in patient’s own record, documents, and reminders.</p>
+
+      <h3 class="sub-title">Flagship Feature Deep Dives</h3>
+      <div class="grid-2">
+        <div class="card card-indigo">
+          <h4>Medicine &amp; Adherence Hub (<code>/adherence</code>)</h4>
+          <ul>
+            <li><strong>Smart Snooze &amp; Web Notifications:</strong> Native OS pop-up reminders with live 1-second countdowns (<code>10s Demo</code>, <code>15m</code>, <code>30m</code>, <code>1h</code>) and test alert button.</li>
+            <li><strong>Caregiver / Family Sync Toggle:</strong> Monitor a parent’s taken/missed doses, low stock alerts, confirm visits, TTS status read-out, and send logged family check-in notes.</li>
+            <li><strong>Refill Cost &amp; Pack Estimator:</strong> Tracks tablet strip size, ₹ price/strip &amp; doses/day to predict run-out dates (<em>“Runs out in 3d”</em>), 30-day strips needed &amp; monthly cost.</li>
+            <li><strong>28-Day Pill Heatmap &amp; Gentle Recovery:</strong> Interactive calendar grid (taken/partial/snoozed/skipped), milestone badges &amp; supportive recovery guidance.</li>
+          </ul>
+        </div>
+        <div class="card card-jade">
+          <h4>Doctor Workflow &amp; Real-World Polish</h4>
+          <ul>
+            <li><strong>Scannable QR Prescription &amp; Care Sheet (PDF):</strong> Clean branded clinic letterhead with approved SOAP plan, Rx table, allergies, signature block &amp; real ISO/IEC 18004 QR code (with click-to-enlarge zoom modal).</li>
+            <li><strong>Timeline Diff (“Since Last Visit”):</strong> Visual lab/vital delta tiles plus side-by-side comparison of prior visit baseline vs current symptoms &amp; med conflicts.</li>
+            <li><strong>Risk-Prioritized Queue:</strong> Automatic urgency scoring surfaces high-risk patients ahead of routine visits in both Doctor and Admin dashboards.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 class="sub-title">Global Productivity &amp; Demo Utilities</h3>
+      <div class="grid-3">
+        <div class="card card-white">
+          <h4>Command Palette (<code>Ctrl+K</code>)</h4>
+          <p>RBAC-scoped instant search jumping straight to patients, modules, or source evidence documents.</p>
+        </div>
+        <div class="card card-white">
+          <h4>Pitch Guide Drawer</h4>
+          <p>Interactive 3-minute hackathon walkthrough with live countdown stopwatch and one-click chapter navigation.</p>
+        </div>
+        <div class="card card-white">
+          <h4>TopBar Action Center</h4>
+          <p>Live bell popover aggregating open conflicts, pending SOAP notes &amp; ready-to-send reminders with one-click jump.</p>
+        </div>
+      </div>
+
+      <div class="page-footer">
+        <span>TraceCare · Section 4: Features &amp; Modules</span>
+        <span>Page 5 of 6</span>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 6: SECURITY & SETUP ==================== -->
+    <section class="page">
+      <div class="page-header">
+        <span class="ph-left">TRACECARE · TECHNICAL PROJECT REPORT</span>
+        <span class="ph-right">Section 5 · Security, Setup &amp; Roadmap</span>
+      </div>
+
+      <h2 class="sec-title"><span class="sec-num">5</span> Security Controls, Setup &amp; Roadmap</h2>
+      <p class="sec-lead">
+        Defense-in-depth client-side security modeled on clinical workspace standards, paired with clear deployment steps and a production migration roadmap.
+      </p>
+
+      <h3 class="sub-title">Implemented Security Controls</h3>
+      <div class="grid-2">
+        <div class="card card-white">
+          <h4>Authentication &amp; Cryptography</h4>
+          <ul>
+            <li><strong>PBKDF2-SHA256</strong> (100,000 iterations, random 16-byte per-user salts, constant-time comparison).</li>
+            <li>Transparent credential upgrade from initial seed digests on first sign-in.</li>
+            <li>6-digit <strong>Two-Factor OTP</strong> &amp; <strong>Forgot Password</strong> OTP recovery flow.</li>
+          </ul>
+        </div>
+        <div class="card card-white">
+          <h4>Session &amp; Abuse Protection</h4>
+          <ul>
+            <li><strong>Brute-force lockout:</strong> Locks account for 60 seconds after 5 failed attempts (Admin can clear lockout).</li>
+            <li><strong>Idle Auto-Lock:</strong> Configurable 5 / 15 / 30 min inactivity screen lock with password re-entry.</li>
+            <li>Session token fingerprinting &amp; chronological sign-in history tracking.</li>
+          </ul>
+        </div>
+        <div class="card card-white">
+          <h4>Authorization &amp; Privacy</h4>
+          <ul>
+            <li><strong>Strict RBAC:</strong> <code>RoleGuard</code> restricts <code>/doctor</code>, <code>/consultation</code>, <code>/soap</code>, <code>/safety</code>, and <code>/admin</code> routes.</li>
+            <li><strong>PII Masking:</strong> Phone numbers and email addresses masked by default in patient records with reveal toggle.</li>
+            <li><strong>Consent Gates:</strong> Recording and reminders enforce active per-patient opt-in state.</li>
+          </ul>
+        </div>
+        <div class="card card-white">
+          <h4>Export &amp; Crash Resilience</h4>
+          <ul>
+            <li><strong>CSV Formula-Injection Defense:</strong> Neutralizes leading <code>= + - @ \t \r</code> characters in audit log exports.</li>
+            <li><strong>ErrorBoundary:</strong> Graceful fallback UI with one-click safe localStorage recovery.</li>
+            <li><strong>Non-Diagnostic Guardrails:</strong> Explicit prototype labels and doctor-in-the-loop sign-off everywhere.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 class="sub-title">Default Sign-In Accounts</h3>
+      <table>
+        <thead>
+          <tr><th>Role</th><th>Email</th><th>Password</th><th>2FA Default</th><th>Landing Route</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Doctor</strong></td><td><code>doctor@tracecare.demo</code></td><td><code>Doctor@123</code></td><td><span class="pill pill-jade">Enabled</span></td><td><code>/doctor</code></td></tr>
+          <tr><td><strong>Patient</strong></td><td><code>patient@tracecare.demo</code></td><td><code>Patient@123</code></td><td><span class="pill pill-slate">Disabled</span></td><td><code>/portal</code></td></tr>
+          <tr><td><strong>Clinic Admin</strong></td><td><code>admin@tracecare.demo</code></td><td><code>Admin@123</code></td><td><span class="pill pill-jade">Enabled</span></td><td><code>/admin</code></td></tr>
+        </tbody>
+      </table>
+
+      <h3 class="sub-title">Local Installation &amp; Build Commands</h3>
+      <pre class="tree"><span class="cmt"># 1. Clone repository &amp; install packages</span>
+git clone https://github.com/Sahil-Dhurde/Tracecare.git
+cd Tracecare
+npm install
+
+<span class="cmt"># 2. Start development server (default: http://localhost:5173)</span>
+npm run dev
+
+<span class="cmt"># 3. Type-check &amp; build production bundle</span>
+npm run build
+npm run preview</pre>
+
+      <h3 class="sub-title">Recommended Production Roadmap</h3>
+      <div class="grid-2">
+        <div class="card card-amber">
+          <h4>Phase 1 · Clinical Safety &amp; Backend</h4>
+          <ul>
+            <li>Replace <code>localStorage</code> with HIPAA/DISHA-compliant PostgreSQL + FHIR R4 API &amp; server-side OAuth2/OIDC IAM.</li>
+            <li>Add automated <strong>Drug-Allergy &amp; Interaction Guard</strong> (e.g., flag Amoxicillin on Penicillin allergy).</li>
+            <li>Implement a tamper-evident SHA-256 hash chain across <code>AuditLogEntry</code> records with integrity check.</li>
+          </ul>
+        </div>
+        <div class="card card-indigo">
+          <h4>Phase 2 · AI, OCR &amp; Distribution</h4>
+          <ul>
+            <li>Integrate server-side Whisper / Indic speech models &amp; grounded LLM RAG with citation enforcement.</li>
+            <li>Add client-side prescription OCR (<code>tesseract.js</code>) to auto-parse uploaded lab/prescription photos.</li>
+            <li>Package as an offline-capable <strong>PWA</strong> with real Web Push, SMS/WhatsApp reminders &amp; hospital ABDM sync.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card card-rose" style="margin-top:4px;">
+        <h4>Important Clinical &amp; Architectural Disclaimer</h4>
+        <p>
+          TraceCare is a frontend software prototype powered by synthetic patient data and simulated clinical AI outputs. It does <strong>not</strong> perform real clinical diagnosis, does not store real Protected Health Information (PHI), and does not transmit external SMS or email reminders. Real-world clinical deployment requires certified backend infrastructure, regulatory validation, and formal security auditing.
+        </p>
+      </div>
+
+      <div class="page-footer">
+        <span>TraceCare Technical Report · github.com/Sahil-Dhurde/Tracecare</span>
+        <span>Page 6 of 6</span>
+      </div>
+    </section>
+
+  </div>
+</body>
+</html>

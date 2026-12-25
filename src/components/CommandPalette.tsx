@@ -96,7 +96,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-[0_30px_80px_-20px_rgba(15,23,42,0.45)] overflow-hidden tc-fade-up"
+        className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-[0_30px_80px_-20px_rgba(15,23,42,0.45)] overflow-hidden tc-modal-3d"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3.5">
