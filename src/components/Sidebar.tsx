@@ -6,6 +6,7 @@ import {
   BellRing,
   ClipboardCheck,
   FileHeart,
+  History,
   LayoutDashboard,
   LockKeyhole,
   MessageSquareText,
@@ -69,6 +70,7 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
       badgeTone: 'amber',
     },
     { to: '/progress', label: 'Health Progress', icon: TrendingUp },
+    { to: '/health-history', label: 'Ask Health History', icon: History },
     { to: '/admin', label: 'Admin & Audit', icon: ShieldCheck },
     { to: '/security', label: 'Security Center', icon: LockKeyhole },
   ];
@@ -163,7 +165,7 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         </div>
         {currentRole === 'patient' ? (
           <>
-            {renderGroup('Patient Experience', [careNav[0], careNav[1], careNav[2], careNav[3], careNav[5]])}
+            {renderGroup('Patient Experience', [careNav[0], careNav[4], careNav[1], careNav[2], careNav[3], careNav[6]])}
             {renderGroup('Shared Views', [clinicalNav[1], clinicalNav[2]])}
           </>
         ) : (

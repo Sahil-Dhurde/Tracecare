@@ -16,6 +16,7 @@ import { HealthProgressPage } from './pages/HealthProgressPage';
 import { MedicineTrackerPage } from './pages/MedicineTrackerPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { SecurityCenterPage } from './pages/SecurityCenterPage';
+import { AskHealthHistoryPage } from './pages/AskHealthHistoryPage';
 import { RoleGuard } from './components/RoleGuard';
 
 const App: React.FC = () => {
@@ -87,6 +88,7 @@ const App: React.FC = () => {
               <Route path="/adherence" element={<MedicineTrackerPage />} />
               <Route path="/reminders" element={<FollowUpRemindersPage />} />
               <Route path="/progress" element={<HealthProgressPage />} />
+              <Route path="/health-history" element={<AskHealthHistoryPage />} />
               <Route
                 path="/admin"
                 element={
