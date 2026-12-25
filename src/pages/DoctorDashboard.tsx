@@ -19,7 +19,9 @@ import {
   ClipboardList,
   Clock,
   FileHeart,
+  Flame,
   Mic,
+  Printer,
   Search,
   Sparkles,
   UserPlus,
@@ -31,6 +33,9 @@ import { JourneyStepper } from '../components/JourneyStepper';
 import { StatusBadge } from '../components/StatusBadge';
 import { CitationBadge } from '../components/CitationBadge';
 import { TiltCard } from '../components/TiltCard';
+import { TimelineDiffCard } from '../components/TimelineDiffCard';
+import { PrintableCareSheetModal } from '../components/PrintableCareSheetModal';
+import { computePatientUrgency } from '../utils/riskScore';
 
 export const DoctorDashboard: React.FC = () => {
   const {
@@ -40,12 +45,15 @@ export const DoctorDashboard: React.FC = () => {
     setActivePatientId,
     soapNotes,
     conflicts,
+    reminders,
     auditLogs,
     consents,
     addPatient,
     bookAppointment,
   } = useTraceCare();
   const [searchQuery, setSearchQuery] = useState('');
+  const [queueSort, setQueueSort] = useState<'urgency' | 'time'>('urgency');
+  const [careSheetOpen, setCareSheetOpen] = useState(false);
   const [showNewPatient, setShowNewPatient] = useState(false);
   const [showBookApt, setShowBookApt] = useState(false);
   const navigate = useNavigate();
@@ -69,6 +77,17 @@ export const DoctorDashboard: React.FC = () => {
   const [aptReason, setAptReason] = useState('');
 
   const todayAppointments = appointments.filter((a) => a.date === '2026-12-20');
+  const prioritizedQueue = useMemo(() => {
+    const withRisk = todayAppointments.map((apt) => {
+      const patient = patients.find((p) => p.id === apt.patientId);
+      const urgency = computePatientUrgency(patient, conflicts, reminders, soapNotes, apt);
+      return { apt, urgency };
+    });
+    if (queueSort === 'urgency') {
+      return [...withRisk].sort((a, b) => b.urgency.score - a.urgency.score);
+    }
+    return withRisk;
+  }, [todayAppointments, patients, conflicts, reminders, soapNotes, queueSort]);
   const pendingNotesCount = Object.values(soapNotes).filter(
     (s) => s.status === 'Pending Review' || s.status === 'Draft'
   ).length;
@@ -169,6 +188,10 @@ export const DoctorDashboard: React.FC = () => {
           <button onClick={() => navigate('/consultation')} className="tc-btn-secondary">
             <Mic className="h-4 w-4 text-teal-600" />
             Consultation
+          </button>
+          <button onClick={() => setCareSheetOpen(true)} className="tc-btn-secondary">
+            <Printer className="h-4 w-4 text-teal-600" />
+            Care Sheet (PDF)
           </button>
           <button onClick={() => navigate('/summary')} className="tc-btn-primary">
             <Sparkles className="h-4 w-4" />
@@ -280,12 +303,37 @@ export const DoctorDashboard: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <div className="xl:col-span-7 space-y-5">
           <div className="tc-card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 bg-gradient-to-r from-white via-white to-teal-50/50">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Today’s Appointment Queue</h2>
-                <p className="text-xs text-slate-500">Click any row to switch active clinical context</p>
+                <p className="text-xs text-slate-500">Prioritized by clinical urgency or clock time — click any row to switch patient</p>
               </div>
-              <StatusBadge label="Dec 20, 2026" tone="slate" />
+              <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100/90 p-1">
+                <button
+                  type="button"
+                  onClick={() => setQueueSort('urgency')}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
+                    queueSort === 'urgency'
+                      ? 'bg-teal-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  <Flame className="h-3 w-3" />
+                  Urgency
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQueueSort('time')}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
+                    queueSort === 'time'
+                      ? 'bg-navy-800 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  <Clock className="h-3 w-3" />
+                  Time
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -293,13 +341,13 @@ export const DoctorDashboard: React.FC = () => {
                   <tr>
                     <th className="px-5 py-2.5">Time</th>
                     <th className="px-4 py-2.5">Patient</th>
-                    <th className="px-4 py-2.5">Visit Reason</th>
+                    <th className="px-4 py-2.5">Priority &amp; Risk</th>
                     <th className="px-4 py-2.5">Status</th>
                     <th className="px-5 py-2.5 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {todayAppointments.map((apt) => {
+                  {prioritizedQueue.map(({ apt, urgency }) => {
                     const isSelected = apt.patientId === activePatient.id;
                     return (
                       <tr
@@ -317,8 +365,17 @@ export const DoctorDashboard: React.FC = () => {
                           <div className="font-semibold text-slate-900">{apt.patientName}</div>
                           <div className="text-[11px] text-slate-500">{apt.patientMrn}</div>
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-600 max-w-[230px]">
-                          {apt.reason}
+                        <td className="px-4 py-3 min-w-[180px]">
+                          <div className="flex items-center gap-2">
+                            <StatusBadge label={`${urgency.level} · ${urgency.score}`} tone={urgency.tone} dot />
+                          </div>
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {urgency.reasons.slice(0, 2).map((r) => (
+                              <span key={r} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                {r}
+                              </span>
+                            ))}
+                          </div>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <StatusBadge label={apt.status} tone={statusTone(apt.status)} dot />
@@ -523,6 +580,11 @@ export const DoctorDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Since Last Visit — Timeline Diff */}
+      <TimelineDiffCard onOpenCareSheet={() => setCareSheetOpen(true)} compact />
+
+      <PrintableCareSheetModal open={careSheetOpen} onClose={() => setCareSheetOpen(false)} />
 
       {/* New Patient Modal */}
       {showNewPatient && (

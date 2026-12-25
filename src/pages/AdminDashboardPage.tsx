@@ -4,8 +4,10 @@ import {
   BellRing,
   CalendarClock,
   ClipboardCheck,
+  Clock,
   Download,
   ExternalLink,
+  Flame,
   Search,
   ShieldCheck,
   Users,
@@ -14,12 +16,16 @@ import {
 import { useTraceCare } from '../context/TraceCareContext';
 import { StatusBadge } from '../components/StatusBadge';
 import { Appointment } from '../types';
+import { computePatientUrgency } from '../utils/riskScore';
 
 type AdminTab = 'audit' | 'queue' | 'consents' | 'notes' | 'roles' | 'deliveries';
 
 export const AdminDashboardPage: React.FC = () => {
   const {
+    patients,
     appointments,
+    conflicts,
+    reminders,
     updateAppointmentStatus,
     setActivePatientId,
     users,
@@ -31,6 +37,7 @@ export const AdminDashboardPage: React.FC = () => {
   } = useTraceCare();
   const navigate = useNavigate();
   const [tab, setTab] = useState<AdminTab>('audit');
+  const [queueSort, setQueueSort] = useState<'urgency' | 'time'>('urgency');
   const [auditQuery, setAuditQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | 'doctor' | 'patient' | 'admin' | 'System'>('all');
 
@@ -72,6 +79,18 @@ export const AdminDashboardPage: React.FC = () => {
 
   const activeConsents = Object.values(consents).filter((c) => c.recordingConsent).length;
   const approvedNotes = Object.values(soapNotes).filter((n) => n.status === 'Approved').length;
+
+  const prioritizedAppointments = useMemo(() => {
+    const items = appointments.map((apt) => {
+      const patient = patients.find((p) => p.id === apt.patientId);
+      const urgency = computePatientUrgency(patient, conflicts, reminders, soapNotes, apt);
+      return { apt, urgency };
+    });
+    if (queueSort === 'urgency') {
+      return [...items].sort((a, b) => b.urgency.score - a.urgency.score);
+    }
+    return items;
+  }, [appointments, patients, conflicts, reminders, soapNotes, queueSort]);
 
   const tabItems: Array<{ id: AdminTab; label: string; icon: React.FC<{ className?: string }> }> = [
     { id: 'audit', label: 'Access Audit Logs', icon: FileSearch },
@@ -216,8 +235,37 @@ export const AdminDashboardPage: React.FC = () => {
 
       {tab === 'queue' && (
         <div className="tc-card overflow-hidden">
-          <div className="border-b border-slate-200 px-5 py-3.5">
-            <h2 className="text-base font-bold text-slate-900">Clinic Appointment Queue</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-gradient-to-r from-white to-teal-50/50 px-5 py-3.5">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Clinic Appointment Queue</h2>
+              <p className="text-xs text-slate-500">Sort by clinical urgency (conflicts, missed doses, overdue labs) or appointment time</p>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setQueueSort('urgency')}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
+                  queueSort === 'urgency'
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+              >
+                <Flame className="h-3 w-3" />
+                Clinical Urgency
+              </button>
+              <button
+                type="button"
+                onClick={() => setQueueSort('time')}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
+                  queueSort === 'time'
+                    ? 'bg-navy-800 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+              >
+                <Clock className="h-3 w-3" />
+                Date / Time
+              </button>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -225,14 +273,14 @@ export const AdminDashboardPage: React.FC = () => {
                 <tr>
                   <th className="px-5 py-2.5">Date / Time</th>
                   <th className="px-4 py-2.5">Patient</th>
+                  <th className="px-4 py-2.5">Priority &amp; Risk Signals</th>
                   <th className="px-4 py-2.5">Clinician</th>
-                  <th className="px-4 py-2.5">Type</th>
                   <th className="px-4 py-2.5">Status</th>
                   <th className="px-5 py-2.5 text-right">Update</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {appointments.map((apt) => (
+                {prioritizedAppointments.map(({ apt, urgency }) => (
                   <tr key={apt.id} className="hover:bg-slate-50">
                     <td className="px-5 py-3 font-semibold text-slate-900 whitespace-nowrap">{apt.date} · {apt.time}</td>
                     <td className="px-4 py-3 font-medium text-slate-900">
@@ -247,14 +295,23 @@ export const AdminDashboardPage: React.FC = () => {
                         <ExternalLink className="h-3 w-3 text-slate-400" />
                       </button>
                     </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge label={`${urgency.level} (${urgency.score})`} tone={urgency.tone} dot />
+                        {urgency.reasons.slice(0, 2).map((r) => (
+                          <span key={r} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                            {r}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-slate-600">{apt.clinician}</td>
-                    <td className="px-4 py-3 text-slate-600">{apt.type}</td>
                     <td className="px-4 py-3"><StatusBadge label={apt.status} tone={apt.status === 'Completed' ? 'green' : apt.status === 'In Consultation' ? 'teal' : 'slate'} dot /></td>
                     <td className="px-5 py-3 text-right">
                       <select
                         value={apt.status}
                         onChange={(e) => updateAppointmentStatus(apt.id, e.target.value as Appointment['status'])}
-                        className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
                       >
                         <option value="Scheduled">Scheduled</option>
                         <option value="Checked In">Checked In</option>

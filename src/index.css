@@ -310,13 +310,50 @@
   animation: wavePulse 0.95s ease-in-out infinite;
 }
 
-/* Print styles for Clinical Summary Export Preview */
+/* Print styles for Clinical Summary & Branded Prescription Care Sheet PDF */
 @media print {
   .no-print {
     display: none !important;
   }
+  html,
   body {
     background: #ffffff !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .tc-print-overlay {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+    overflow: visible !important;
+  }
+  .tc-printable-sheet,
+  .tc-printable-sheet * {
+    visibility: visible;
+  }
+  .tc-printable-sheet {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+  .tc-printable-sheet .no-print,
+  .tc-printable-sheet .no-print * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  .tc-printable-sheet * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }
 

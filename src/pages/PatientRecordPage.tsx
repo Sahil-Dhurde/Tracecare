@@ -7,6 +7,7 @@ import {
   FlaskConical,
   Pill,
   Plus,
+  Printer,
   ShieldAlert,
   Sparkles,
   Trash2,
@@ -20,6 +21,8 @@ import { useTraceCare } from '../context/TraceCareContext';
 import { PatientBanner } from '../components/PatientBanner';
 import { CitationBadge } from '../components/CitationBadge';
 import { StatusBadge } from '../components/StatusBadge';
+import { TimelineDiffCard } from '../components/TimelineDiffCard';
+import { PrintableCareSheetModal } from '../components/PrintableCareSheetModal';
 import { maskEmail, maskPhoneNumber } from '../utils/security';
 import { readUploadedFilePreview } from '../utils/filePreview';
 import { Allergy, TimelineEvent } from '../types';
@@ -52,6 +55,7 @@ export const PatientRecordPage: React.FC = () => {
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadType, setUploadType] = useState<'Lab Report' | 'Uploaded Report' | 'Prescription'>('Lab Report');
   const [showUploadBox, setShowUploadBox] = useState(false);
+  const [careSheetOpen, setCareSheetOpen] = useState(false);
 
   const [showAddAllergy, setShowAddAllergy] = useState(false);
   const [algSubstance, setAlgSubstance] = useState('');
@@ -140,6 +144,10 @@ export const PatientRecordPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => setCareSheetOpen(true)} className="tc-btn-secondary">
+            <Printer className="h-4 w-4 text-teal-600" />
+            Care Sheet (PDF)
+          </button>
           <button onClick={() => setShowUploadBox((v) => !v)} className="tc-btn-secondary">
             <Upload className="h-4 w-4" />
             Upload Mock Report
@@ -152,6 +160,10 @@ export const PatientRecordPage: React.FC = () => {
       </div>
 
       <PatientBanner />
+
+      <TimelineDiffCard onOpenCareSheet={() => setCareSheetOpen(true)} />
+
+      <PrintableCareSheetModal open={careSheetOpen} onClose={() => setCareSheetOpen(false)} />
 
       {showUploadBox && (
         <form onSubmit={handleUploadSubmit} className="tc-card p-4 bg-teal-50/40 border-teal-200 space-y-3">

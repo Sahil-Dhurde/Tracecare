@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Loader2,
+  Printer,
   Save,
   ShieldAlert,
   Sparkles,
@@ -16,6 +17,7 @@ import { PatientBanner } from '../components/PatientBanner';
 import { CitationBadge } from '../components/CitationBadge';
 import { StatusBadge } from '../components/StatusBadge';
 import { JourneyStepper } from '../components/JourneyStepper';
+import { PrintableCareSheetModal } from '../components/PrintableCareSheetModal';
 import { SoapNote } from '../types';
 
 function currentTimestampLabel(): string {
@@ -50,6 +52,7 @@ export const SoapNotesPage: React.FC = () => {
   const [generating, setGenerating] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [careSheetOpen, setCareSheetOpen] = useState(false);
 
   useEffect(() => {
     if (genTimerRef.current) {
@@ -175,12 +178,21 @@ export const SoapNotesPage: React.FC = () => {
             <XCircle className="h-4 w-4" />
             Reject
           </button>
-          <button onClick={handleApprove} className="tc-btn-primary bg-emerald-600 hover:bg-emerald-700">
+          <button onClick={() => setCareSheetOpen(true)} className="tc-btn-secondary">
+            <Printer className="h-4 w-4 text-teal-600" />
+            Care Sheet (PDF)
+          </button>
+          <button
+            onClick={handleApprove}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-[0_3px_0_#135B49,0_10px_20px_-6px_rgba(24,143,113,0.45)] transition-all hover:-translate-y-0.5 hover:from-emerald-400 hover:to-emerald-600 active:translate-y-0.5"
+          >
             <CheckCircle2 className="h-4 w-4" />
             Approve &amp; Sign
           </button>
         </div>
       </div>
+
+      <PrintableCareSheetModal open={careSheetOpen} onClose={() => setCareSheetOpen(false)} />
 
       <JourneyStepper />
       <PatientBanner
