@@ -1,25 +1,124 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  AlertTriangle,
   BellRing,
   Calendar,
+  Check,
   CheckCircle2,
+  Clock,
   FileText,
   Languages,
   Mic,
+  Moon,
   Pill,
+  Plus,
+  RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
+  Sparkles,
   Square,
+  Sun,
+  Sunrise,
+  Sunset,
+  Trash2,
   Upload,
+  Volume2,
+  VolumeX,
+  X,
 } from 'lucide-react';
 import { useTraceCare } from '../context/TraceCareContext';
 import { PORTAL_I18N } from '../data/i18n';
-import { LanguageCode } from '../types';
+import { AdherenceDose, LanguageCode } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
-import { createSpeechRecognition, isSpeechRecognitionSupported, SpeechRecognitionLike } from '../utils/speech';
+import {
+  createSpeechRecognition,
+  extractDurationHint,
+  friendlySpeechError,
+  isSpeechRecognitionSupported,
+  isSpeechSynthesisSupported,
+  speakText,
+  SpeechRecognitionLike,
+  startMicLevelMonitor,
+  stopSpeaking,
+} from '../utils/speech';
 import { readUploadedFilePreview } from '../utils/filePreview';
 
 type PortalTab = 'overview' | 'intake' | 'consent' | 'memories' | 'reports' | 'adherence';
+type VoiceTarget = 'chiefComplaint' | 'symptoms' | 'feeling';
+type TimeSlot = 'Morning' | 'Afternoon' | 'Evening' | 'Night';
+type MealTiming = 'Before Meal' | 'After Meal' | 'With Food' | 'Empty Stomach';
+
+const EMPTY_LEVELS = Array.from({ length: 18 }, () => 0.14);
+
+const VOICE_PRESETS: Record<LanguageCode, Array<{ label: string; complaint: string; symptoms: string; duration: string; feeling: string }>> = {
+  en: [
+    {
+      label: 'Toe Tingling & Fatigue',
+      complaint: 'Mild tingling in toes at night & occasional morning fatigue',
+      symptoms: 'Slightly confused about Metformin tablet strength after discharge',
+      duration: '5 days',
+      feeling: 'Stable overall, sleeping fairly well',
+    },
+    {
+      label: 'Headache & Dizziness',
+      complaint: 'Afternoon tension headache with brief lightheadedness',
+      symptoms: 'Dry mouth after long travel; missed evening water intake',
+      duration: '2 days',
+      feeling: 'Tired but able to walk normally',
+    },
+  ],
+  hi: [
+    {
+      label: 'पैर में झुनझुनी व थकान',
+      complaint: 'रात में पैर की उंगलियों में हल्की झुनझुनी और सुबह थकान',
+      symptoms: 'पिछले महीने हल्के चक्कर आए थे; मेटफॉर्मिन खुराक पर स्पष्टता चाहिए',
+      duration: '5 दिन',
+      feeling: 'कुल मिलाकर स्थिर महसूस कर रहा हूँ',
+    },
+    {
+      label: 'सिरदर्द और चक्कर',
+      complaint: 'दोपहर में हल्का सिरदर्द और चक्कर जैसा लगना',
+      symptoms: 'यात्रा के बाद मुँह सूखना और हल्की कमजोरी',
+      duration: '2 दिन',
+      feeling: 'सामान्य से थोड़ा थका हुआ',
+    },
+  ],
+  mr: [
+    {
+      label: 'पायात मुंग्या व थकवा',
+      complaint: 'रात्री पायाच्या बोटांमध्ये सौम्य मुंग्या आणि सकाळी थकवा',
+      symptoms: 'गेल्या महिन्यात हलकी चक्कर; मेटफॉर्मिन डोसबाबत स्पष्टता हवी',
+      duration: '5 दिवस',
+      feeling: 'एकूणच बरे वाटत आहे',
+    },
+    {
+      label: 'डोकेदुखी आणि चक्कर',
+      complaint: 'दुपारी सौम्य डोकेदुखी आणि थोडी चक्कर येणे',
+      symptoms: 'प्रवासानंतर तोंड कोरडे पडणे व हलका थकवा',
+      duration: '2 दिवस',
+      feeling: 'सामान्यपेक्षा थोडे थकल्यासारखे',
+    },
+  ],
+};
+
+function inferSlot(schedule: string, explicit?: TimeSlot): TimeSlot {
+  if (explicit) return explicit;
+  const q = schedule.toLowerCase();
+  if (q.includes('night') || q.includes('bed')) return 'Night';
+  if (q.includes('even') || q.includes('dinner') || q.includes('pm')) return 'Evening';
+  if (q.includes('noon') || q.includes('lunch') || q.includes('after')) return 'Afternoon';
+  return 'Morning';
+}
 
 export const PatientPortalPage: React.FC = () => {
   const {
@@ -39,113 +138,169 @@ export const PatientPortalPage: React.FC = () => {
     openSourceViewer,
     uploadMockReport,
     submitPatientIntake,
-    toggleAdherenceDose,
+    setAdherenceDoseStatus,
+    addAdherenceDose,
+    removeAdherenceDose,
+    requestRefillReminder,
   } = useTraceCare();
 
   const t = PORTAL_I18N[language];
   const [activeTab, setActiveTab] = useState<PortalTab>('overview');
   const [memoryQuery, setMemoryQuery] = useState('');
-  const [simVoiceActive, setSimVoiceActive] = useState(false);
+
+  // Enhanced Voice Intake State
+  const [voiceActive, setVoiceActive] = useState(false);
+  const [voiceTarget, setVoiceTarget] = useState<VoiceTarget>('chiefComplaint');
+  const [interimText, setInterimText] = useState('');
+  const [voiceError, setVoiceError] = useState('');
+  const [micLevels, setMicLevels] = useState<number[]>(EMPTY_LEVELS);
+  const [liveVoiceUsed, setLiveVoiceUsed] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speakingTag, setSpeakingTag] = useState<string | null>(null);
 
   const [chiefComplaint, setChiefComplaint] = useState('');
   const [symptoms, setSymptoms] = useState('');
   const [duration, setDuration] = useState('');
   const [feeling, setFeeling] = useState('');
 
+  // Medicine Tracker State
+  const [doseFilter, setDoseFilter] = useState<'All' | 'Pending' | 'Taken' | 'Skipped' | 'Snoozed'>('All');
+  const [showAddDose, setShowAddDose] = useState(false);
+  const [newMedLabel, setNewMedLabel] = useState('');
+  const [newMedTime, setNewMedTime] = useState('08:00 AM');
+  const [newMedSlot, setNewMedSlot] = useState<TimeSlot>('Morning');
+  const [newMedMeal, setNewMedMeal] = useState<MealTiming>('After Meal');
+  const [newMedStock, setNewMedStock] = useState('20');
+  const [newMedNote, setNewMedNote] = useState('');
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const [liveVoiceUsed, setLiveVoiceUsed] = useState(false);
+  const stopMeterRef = useRef<(() => void) | null>(null);
   const speechAvailable = isSpeechRecognitionSupported();
+  const ttsAvailable = isSpeechSynthesisSupported();
 
-  const soapApproved = soapNotes[activePatient.id]?.status === 'Approved';
-  const myAppointments = appointments.filter((a) => a.patientId === activePatient.id);
-  const myReminders = reminders.filter((r) => r.patientId === activePatient.id);
-  const consent = consents[activePatient.id];
-  const myDocs = documents.filter((d) => d.patientId === activePatient.id);
-
-  const adherencePct = useMemo(() => {
-    const items = activePatient.adherenceChecklist;
-    if (!items.length) return 0;
-    return Math.round((items.filter((i) => i.taken).length / items.length) * 100);
-  }, [activePatient.adherenceChecklist]);
-
-  const filteredMemories = useMemo(() => {
-    const list = timeline.filter((evt) => evt.patientId === activePatient.id);
-    if (!memoryQuery.trim()) return list;
-    const q = memoryQuery.toLowerCase();
-    return list.filter(
-      (evt) =>
-        evt.title.toLowerCase().includes(q) ||
-        evt.summary.toLowerCase().includes(q) ||
-        evt.type.toLowerCase().includes(q)
-    );
-  }, [timeline, activePatient.id, memoryQuery]);
-
-  const handleToggleVoiceCapture = () => {
-    if (!simVoiceActive) {
-      if (speechAvailable) {
-        try {
-          const rec = createSpeechRecognition(language);
-          if (rec) {
-            setSimVoiceActive(true);
-            setLiveVoiceUsed(true);
-            rec.onresult = (event) => {
-              let transcriptText = '';
-              for (let i = event.resultIndex; i < event.results.length; i++) {
-                transcriptText += event.results[i][0].transcript;
-              }
-              if (transcriptText.trim()) {
-                setChiefComplaint((prev) => (prev ? `${prev} ${transcriptText.trim()}` : transcriptText.trim()));
-              }
-            };
-            rec.onerror = () => {
-              setSimVoiceActive(false);
-              recognitionRef.current = null;
-            };
-            rec.onend = () => {
-              setSimVoiceActive(false);
-              recognitionRef.current = null;
-            };
-            recognitionRef.current = rec;
-            rec.start();
-            return;
-          }
-        } catch {
-          // fallback cleanly
-        }
-      }
-      setLiveVoiceUsed(false);
-      setSimVoiceActive(true);
-    } else {
-      if (recognitionRef.current) {
+  const stopVoiceCapture = () => {
+    if (recognitionRef.current) {
+      try {
         recognitionRef.current.stop();
-        recognitionRef.current = null;
-        setSimVoiceActive(false);
-        return;
+      } catch {
+        // ignore
       }
-      setSimVoiceActive(false);
-      if (language === 'hi') {
-        setChiefComplaint('रात में पैर की उंगलियों में हल्की झुनझुनी और सुबह थकान');
-        setSymptoms('पिछले महीने हल्के चक्कर आए थे; मेटफॉर्मिन खुराक पर स्पष्टता चाहिए');
-        setDuration('5 दिन');
-        setFeeling('कुल मिलाकर स्थिर महसूस कर रहा हूँ');
-      } else if (language === 'mr') {
-        setChiefComplaint('रात्री पायाच्या बोटांमध्ये सौम्य मुंग्या आणि सकाळी थकवा');
-        setSymptoms('गेल्या महिन्यात हलकी चक्कर; मेटफॉर्मिन डोसबाबत स्पष्टता हवी');
-        setDuration('5 दिवस');
-        setFeeling('एकूणच बरे वाटत आहे');
-      } else {
-        setChiefComplaint('Mild tingling in toes at night & occasional morning fatigue');
-        setSymptoms('Had dizziness during dehydration last month; confused about Metformin tablet strength');
-        setDuration('5 days');
-        setFeeling('Stable overall, hoping to confirm prescriptions today');
-      }
+      recognitionRef.current = null;
     }
+    if (stopMeterRef.current) {
+      stopMeterRef.current();
+      stopMeterRef.current = null;
+    }
+    setVoiceActive(false);
+    setInterimText('');
+    setMicLevels(EMPTY_LEVELS);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopVoiceCapture();
+      stopSpeaking();
+    };
+  }, []);
+
+  const handleSpeak = (text: string, tag: string) => {
+    if (isSpeaking && speakingTag === tag) {
+      stopSpeaking();
+      setIsSpeaking(false);
+      setSpeakingTag(null);
+      return;
+    }
+    setIsSpeaking(true);
+    setSpeakingTag(tag);
+    const ok = speakText(text, language, () => {
+      setIsSpeaking(false);
+      setSpeakingTag(null);
+    });
+    if (!ok) {
+      setIsSpeaking(false);
+      setSpeakingTag(null);
+    }
+  };
+
+  const handleAppendSpoken = (snippet: string, target: VoiceTarget) => {
+    const clean = snippet.trim();
+    if (!clean) return;
+    if (target === 'chiefComplaint') {
+      setChiefComplaint((prev) => (prev ? `${prev} ${clean}` : clean));
+    } else if (target === 'symptoms') {
+      setSymptoms((prev) => (prev ? `${prev} ${clean}` : clean));
+    } else {
+      setFeeling((prev) => (prev ? `${prev} ${clean}` : clean));
+    }
+    const hint = extractDurationHint(clean);
+    if (hint && !duration.trim()) setDuration(hint);
+  };
+
+  const handleToggleVoiceCapture = async () => {
+    setVoiceError('');
+    if (voiceActive) {
+      stopVoiceCapture();
+      return;
+    }
+
+    if (!speechAvailable) {
+      setVoiceError('Live speech recognition is not supported in this browser (try Chrome or Edge). Use the quick-fill voice presets below.');
+      return;
+    }
+
+    try {
+      const rec = createSpeechRecognition(language);
+      if (!rec) return;
+      setVoiceActive(true);
+      setLiveVoiceUsed(true);
+
+      // Start live Web Audio waveform meter alongside speech recognition
+      startMicLevelMonitor(EMPTY_LEVELS.length, (levels) => setMicLevels(levels)).then((stopFn) => {
+        if (!stopFn) return;
+        if (!recognitionRef.current) stopFn();
+        else stopMeterRef.current = stopFn;
+      });
+
+      rec.onresult = (event) => {
+        let finalChunk = '';
+        let interimChunk = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const phrase = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalChunk += phrase;
+          else interimChunk += phrase;
+        }
+        setInterimText(interimChunk);
+        if (finalChunk.trim()) handleAppendSpoken(finalChunk, voiceTarget);
+      };
+      rec.onerror = (evt) => {
+        setVoiceError(friendlySpeechError(evt.error));
+        stopVoiceCapture();
+      };
+      rec.onend = () => {
+        stopVoiceCapture();
+      };
+      recognitionRef.current = rec;
+      rec.start();
+    } catch {
+      setVoiceError('Could not start microphone capture. Check browser permissions or use the presets below.');
+      stopVoiceCapture();
+    }
+  };
+
+  const applyPreset = (p: (typeof VOICE_PRESETS)['en'][number]) => {
+    setChiefComplaint(p.complaint);
+    setSymptoms(p.symptoms);
+    setDuration(p.duration);
+    setFeeling(p.feeling);
+    setLiveVoiceUsed(false);
+    setVoiceError('');
   };
 
   const handleIntakeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!chiefComplaint.trim()) return;
+    stopVoiceCapture();
     submitPatientIntake(activePatient.id, {
       chiefComplaint: chiefComplaint.trim(),
       symptoms: symptoms.trim(),
@@ -168,6 +323,102 @@ export const PatientPortalPage: React.FC = () => {
     e.target.value = '';
   };
 
+  const handleAddDoseSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMedLabel.trim()) return;
+    addAdherenceDose(activePatient.id, {
+      label: newMedLabel.trim(),
+      schedule: `${newMedSlot} · ${newMedTime}`,
+      timeOfDay: newMedSlot,
+      mealTiming: newMedMeal,
+      pillsRemaining: Math.max(0, Number(newMedStock) || 0),
+      refillThreshold: 7,
+      dosageNote: newMedNote.trim() || 'Follow prescribed label instructions',
+    });
+    setNewMedLabel('');
+    setNewMedNote('');
+    setShowAddDose(false);
+  };
+
+  const soapApproved = soapNotes[activePatient.id]?.status === 'Approved';
+  const myAppointments = appointments.filter((a) => a.patientId === activePatient.id);
+  const myReminders = reminders.filter((r) => r.patientId === activePatient.id);
+  const consent = consents[activePatient.id];
+  const myDocs = documents.filter((d) => d.patientId === activePatient.id);
+
+  // Medicine Tracker Metrics
+  const checklist = activePatient.adherenceChecklist;
+  const takenCount = checklist.filter((i) => i.taken || i.status === 'Taken').length;
+  const skippedCount = checklist.filter((i) => i.status === 'Skipped').length;
+  const snoozedCount = checklist.filter((i) => i.status === 'Snoozed').length;
+  const pendingCount = checklist.length - takenCount - skippedCount - snoozedCount;
+  const adherencePct = checklist.length ? Math.round((takenCount / checklist.length) * 100) : 0;
+  const lowStockItems = checklist.filter(
+    (i) => typeof i.pillsRemaining === 'number' && i.pillsRemaining <= (i.refillThreshold ?? 7)
+  );
+  const weeklyAvg = activePatient.adherenceSeries.length
+    ? Math.round(
+        activePatient.adherenceSeries.reduce((s, d) => s + d.percent, 0) /
+          activePatient.adherenceSeries.length
+      )
+    : 0;
+  const streakDays = useMemo(() => {
+    let count = 0;
+    for (let i = activePatient.adherenceSeries.length - 1; i >= 0; i--) {
+      if (activePatient.adherenceSeries[i].percent >= 75) count++;
+      else break;
+    }
+    return count;
+  }, [activePatient.adherenceSeries]);
+
+  const filteredChecklist = checklist.filter((item) => {
+    const effStatus = item.status ?? (item.taken ? 'Taken' : 'Pending');
+    return doseFilter === 'All' || effStatus === doseFilter;
+  });
+
+  const groupedSlots: Array<{ slot: TimeSlot; icon: React.FC<{ className?: string }>; tint: string; items: AdherenceDose[] }> = (
+    [
+      { slot: 'Morning', icon: Sunrise, tint: 'text-amber-600 bg-amber-50 border-amber-200' },
+      { slot: 'Afternoon', icon: Sun, tint: 'text-teal-700 bg-teal-50 border-teal-200' },
+      { slot: 'Evening', icon: Sunset, tint: 'text-rose-600 bg-rose-50 border-rose-200' },
+      { slot: 'Night', icon: Moon, tint: 'text-navy-800 bg-slate-100 border-slate-200' },
+    ] as const
+  )
+    .map((g) => ({
+      ...g,
+      items: filteredChecklist.filter((i) => inferSlot(i.schedule, i.timeOfDay) === g.slot),
+    }))
+    .filter((g) => g.items.length > 0);
+
+  // SVG Adherence Ring math
+  const ringR = 46;
+  const ringCirc = 2 * Math.PI * ringR;
+  const ringOffset = ringCirc - (adherencePct / 100) * ringCirc;
+
+  const filteredMemories = useMemo(() => {
+    const list = timeline.filter((evt) => evt.patientId === activePatient.id);
+    if (!memoryQuery.trim()) return list;
+    const q = memoryQuery.toLowerCase();
+    return list.filter(
+      (evt) =>
+        evt.title.toLowerCase().includes(q) ||
+        evt.summary.toLowerCase().includes(q) ||
+        evt.type.toLowerCase().includes(q)
+    );
+  }, [timeline, activePatient.id, memoryQuery]);
+
+  const readScheduleAloud = () => {
+    const lines = checklist.map((i) => {
+      const st = i.status ?? (i.taken ? 'Taken' : 'Pending');
+      return `${i.label}, ${i.schedule}, ${st}.`;
+    });
+    const text =
+      lines.length > 0
+        ? `Today's medicine schedule for ${activePatient.name}. ${takenCount} of ${checklist.length} doses taken. ${lines.join(' ')}`
+        : 'No medicines scheduled today.';
+    handleSpeak(text, 'schedule');
+  };
+
   const tabs: Array<{ id: PortalTab; label: string; icon: React.FC<{ className?: string }> }> = [
     { id: 'overview', label: t.tabs.overview, icon: Calendar },
     { id: 'intake', label: t.tabs.intake, icon: Mic },
@@ -188,7 +439,7 @@ export const PatientPortalPage: React.FC = () => {
       {/* Header with multilingual switcher */}
       <div className="tc-card p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-600 text-sm font-bold text-white">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-600 text-sm font-bold text-white tc-icon-3d">
             {activePatient.avatarInitials}
           </div>
           <div>
@@ -204,7 +455,7 @@ export const PatientPortalPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/70 p-1.5">
+        <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/80 p-1.5">
           <Languages className="h-4 w-4 text-teal-700 ml-1" />
           <span className="hidden sm:inline text-xs font-semibold text-teal-900 mr-1">
             {t.languageLabel}:
@@ -212,7 +463,12 @@ export const PatientPortalPage: React.FC = () => {
           {langOptions.map((opt) => (
             <button
               key={opt.code}
-              onClick={() => setLanguage(opt.code)}
+              onClick={() => {
+                stopVoiceCapture();
+                stopSpeaking();
+                setIsSpeaking(false);
+                setLanguage(opt.code);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
                 language === opt.code
                   ? 'bg-teal-600 text-white shadow-sm'
@@ -234,14 +490,19 @@ export const PatientPortalPage: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
                 isActive
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/40'
+                  ? 'border-teal-700 bg-teal-700 text-white shadow-sm'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/60'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
               {tab.label}
+              {tab.id === 'adherence' && lowStockItems.length > 0 && (
+                <span className="ml-0.5 rounded-full bg-amber-400 px-1.5 py-0 text-[10px] font-bold text-amber-950">
+                  {lowStockItems.length}
+                </span>
+              )}
             </button>
           );
         })}
@@ -251,7 +512,6 @@ export const PatientPortalPage: React.FC = () => {
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
           <div className="xl:col-span-7 space-y-5">
-            {/* Appointments */}
             <div className="tc-card p-5 space-y-3">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-teal-600" />
@@ -266,7 +526,7 @@ export const PatientPortalPage: React.FC = () => {
                     return (
                       <div
                         key={apt.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
                       >
                         <div>
                           <p className="text-sm font-bold text-slate-900">{apt.type}</p>
@@ -291,18 +551,42 @@ export const PatientPortalPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Care Instructions */}
+            {/* Care Instructions with Read Aloud TTS */}
             <div className="tc-card p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <FileText className="h-4 w-4 text-teal-600" />
                   {t.careInstructionsTitle}
                 </h2>
-                <StatusBadge
-                  label={soapApproved ? t.careApprovedBadge : t.carePendingBadge}
-                  tone={soapApproved ? 'green' : 'amber'}
-                  dot
-                />
+                <div className="flex items-center gap-2">
+                  {ttsAvailable && activePatient.careInstructions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSpeak(
+                          activePatient.careInstructions.map((c) => `${c.title}. ${c.detail}`).join(' '),
+                          'care'
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                    >
+                      {isSpeaking && speakingTag === 'care' ? (
+                        <>
+                          <VolumeX className="h-3.5 w-3.5" /> Stop
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="h-3.5 w-3.5" /> Listen
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <StatusBadge
+                    label={soapApproved ? t.careApprovedBadge : t.carePendingBadge}
+                    tone={soapApproved ? 'green' : 'amber'}
+                    dot
+                  />
+                </div>
               </div>
               <div className="space-y-2.5">
                 {activePatient.careInstructions.map((ci) => {
@@ -311,7 +595,7 @@ export const PatientPortalPage: React.FC = () => {
                     <div
                       key={ci.id}
                       className={`rounded-xl border p-3.5 ${
-                        unlocked ? 'border-emerald-200 bg-emerald-50/40' : 'border-amber-200 bg-amber-50/40'
+                        unlocked ? 'border-emerald-200 bg-emerald-50/50' : 'border-amber-200 bg-amber-50/60'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -378,57 +662,168 @@ export const PatientPortalPage: React.FC = () => {
             <div className="tc-card p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-slate-900">{t.todayProgress}</h3>
-                <span className="text-lg font-extrabold text-teal-700">{adherencePct}%</span>
+                <span className="text-xl font-extrabold text-teal-700">{adherencePct}%</span>
               </div>
               <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-teal-600 transition-all"
+                  className="h-full rounded-full bg-teal-500 transition-all duration-500"
                   style={{ width: `${adherencePct}%` }}
                 />
               </div>
-              <button
-                onClick={() => setActiveTab('adherence')}
-                className="text-xs font-semibold text-teal-700 hover:underline"
-              >
-                {t.tabs.adherence} →
-              </button>
+              <div className="flex items-center justify-between text-[11px] text-slate-500">
+                <span>{takenCount} of {checklist.length} doses taken</span>
+                <button
+                  onClick={() => setActiveTab('adherence')}
+                  className="font-semibold text-teal-700 hover:underline"
+                >
+                  {t.viewTracker} →
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: Voice-Based Intake */}
+      {/* TAB 2: UPGRADED VOICE-BASED INTAKE */}
       {activeTab === 'intake' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <form onSubmit={handleIntakeSubmit} className="lg:col-span-7 tc-card p-6 space-y-4">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">{t.voiceIntakeTitle}</h2>
-              <p className="text-xs text-slate-600 mt-1">{t.voiceIntakeDesc}</p>
+          <form onSubmit={handleIntakeSubmit} className="lg:col-span-7 tc-card p-6 space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                  <Mic className="h-5 w-5 text-teal-600" />
+                  Smart Voice Intake
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Live microphone dictation ({language === 'en' ? 'en-IN' : language === 'hi' ? 'hi-IN' : 'mr-IN'}) with real-time waveform, auto-duration detection &amp; read-back.
+                </p>
+              </div>
+              <StatusBadge
+                label={speechAvailable ? 'Live Mic Ready' : 'Preset Mode'}
+                tone={speechAvailable ? 'green' : 'amber'}
+                dot
+              />
             </div>
 
-            <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className={`flex h-10 w-10 items-center justify-center rounded-full ${simVoiceActive ? 'bg-rose-600 animate-pulse text-white' : 'bg-teal-600 text-white'}`}>
-                  <Mic className="h-5 w-5" />
+            {/* Upgraded Voice Studio Deck */}
+            <div className="rounded-2xl tc-navy-card p-5 text-white space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleToggleVoiceCapture}
+                    className={`flex h-12 w-12 items-center justify-center rounded-2xl text-white transition-all tc-icon-3d ${
+                      voiceActive
+                        ? 'bg-rose-500 animate-pulse shadow-[0_0_24px_rgba(196,83,91,0.65)]'
+                        : 'bg-teal-500 hover:bg-teal-400'
+                    }`}
+                    title={voiceActive ? 'Stop listening' : 'Start live voice dictation'}
+                  >
+                    {voiceActive ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                  </button>
+                  <div>
+                    <p className="text-sm font-bold">
+                      {voiceActive ? 'Listening live...' : 'Tap mic to start speaking'}
+                    </p>
+                    <p className="text-[11px] text-teal-100/80">
+                      Dictating into: <strong className="text-white">{voiceTarget === 'chiefComplaint' ? t.chiefComplaint : voiceTarget === 'symptoms' ? t.symptoms : t.feeling}</strong>
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-900">
-                    {simVoiceActive ? t.voiceCapturing : t.voiceReady}
-                  </p>
-                  <p className="text-[11px] text-slate-600">
-                    {t.languageLabel}: {language === 'en' ? 'English' : language === 'hi' ? 'हिन्दी' : 'मराठी'}
-                  </p>
+
+                {/* Target Field Selector */}
+                <div className="flex rounded-xl bg-white/10 p-1 text-[11px] font-semibold">
+                  {(
+                    [
+                      { id: 'chiefComplaint', label: 'Complaint' },
+                      { id: 'symptoms', label: 'Symptoms' },
+                      { id: 'feeling', label: 'Feeling' },
+                    ] as const
+                  ).map((tgt) => (
+                    <button
+                      key={tgt.id}
+                      type="button"
+                      onClick={() => setVoiceTarget(tgt.id)}
+                      className={`rounded-lg px-2.5 py-1 transition-all ${
+                        voiceTarget === tgt.id
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-teal-50/80 hover:text-white'
+                      }`}
+                    >
+                      {tgt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleToggleVoiceCapture}
-                className={simVoiceActive ? 'tc-btn-danger py-1.5 text-xs' : 'tc-btn-primary py-1.5 text-xs'}
-              >
-                {simVoiceActive ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                {simVoiceActive ? t.stopVoiceSim : t.startVoiceSim}
-              </button>
+
+              {/* Live Audio Level Bars */}
+              <div className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-black/20 px-4">
+                {micLevels.map((lvl, idx) => (
+                  <span
+                    key={idx}
+                    style={{ height: `${Math.round(lvl * 100)}%` }}
+                    className={`w-1.5 rounded-full transition-all duration-75 ${
+                      voiceActive ? 'bg-teal-300 shadow-[0_0_8px_rgba(136,201,193,0.7)]' : 'bg-white/25'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              {/* Live Interim Preview */}
+              {interimText && (
+                <div className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs italic text-teal-50">
+                  “{interimText}...”
+                </div>
+              )}
+
+              {/* Voice Controls Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-teal-300" />
+                  <span className="text-[11px] text-teal-100/80 mr-1">Quick fill:</span>
+                  {VOICE_PRESETS[language].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => applyPreset(preset)}
+                      className="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20 transition-colors"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+
+                {ttsAvailable && (chiefComplaint || symptoms) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSpeak(
+                        `${t.chiefComplaint}: ${chiefComplaint}. ${symptoms ? `${t.symptoms}: ${symptoms}.` : ''} ${duration ? `${t.duration}: ${duration}.` : ''}`,
+                        'intake'
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 border border-white/25 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
+                  >
+                    {isSpeaking && speakingTag === 'intake' ? (
+                      <>
+                        <VolumeX className="h-3.5 w-3.5" /> Stop
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-3.5 w-3.5" /> Read Back
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
+
+            {voiceError && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>{voiceError}</span>
+              </div>
+            )}
 
             <div className="space-y-3">
               <div>
@@ -436,6 +831,7 @@ export const PatientPortalPage: React.FC = () => {
                 <input
                   value={chiefComplaint}
                   onChange={(e) => setChiefComplaint(e.target.value)}
+                  placeholder="Speak or type your main concern..."
                   className="tc-input mt-1"
                   required
                 />
@@ -446,25 +842,40 @@ export const PatientPortalPage: React.FC = () => {
                   value={symptoms}
                   onChange={(e) => setSymptoms(e.target.value)}
                   rows={2}
+                  placeholder="Any additional symptoms, triggers, or medicine questions..."
                   className="tc-input mt-1"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-slate-700">{t.duration}</label>
-                  <input value={duration} onChange={(e) => setDuration(e.target.value)} className="tc-input mt-1" />
+                  <input value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="Auto-detected or e.g. 5 days" className="tc-input mt-1" />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-700">{t.feeling}</label>
-                  <input value={feeling} onChange={(e) => setFeeling(e.target.value)} className="tc-input mt-1" />
+                  <input value={feeling} onChange={(e) => setFeeling(e.target.value)} placeholder="Overall comfort & sleep" className="tc-input mt-1" />
                 </div>
               </div>
             </div>
 
-            <button type="submit" className="tc-btn-primary">
-              <CheckCircle2 className="h-4 w-4" />
-              {t.submitIntake}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="submit" className="tc-btn-primary">
+                <CheckCircle2 className="h-4 w-4" />
+                {t.submitIntake}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setChiefComplaint('');
+                  setSymptoms('');
+                  setDuration('');
+                  setFeeling('');
+                }}
+                className="tc-btn-secondary text-xs"
+              >
+                Clear
+              </button>
+            </div>
           </form>
 
           <div className="lg:col-span-5 tc-card p-5 space-y-3">
@@ -476,10 +887,22 @@ export const PatientPortalPage: React.FC = () => {
             ) : (
               <div className="space-y-2.5">
                 {activePatient.intakeSubmissions.map((item) => (
-                  <div key={item.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1 text-xs">
-                    <div className="flex items-center justify-between">
+                  <div key={item.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-slate-900">{item.date}</span>
-                      <StatusBadge label={item.method} tone="teal" />
+                      <div className="flex items-center gap-1.5">
+                        {ttsAvailable && (
+                          <button
+                            type="button"
+                            onClick={() => handleSpeak(`${item.chiefComplaint}. ${item.symptoms}`, item.id)}
+                            className="rounded-md p-1 text-teal-700 hover:bg-teal-100"
+                            title="Play aloud"
+                          >
+                            <Volume2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        <StatusBadge label={item.method} tone={item.method === 'Voice (Live)' ? 'green' : 'teal'} />
+                      </div>
                     </div>
                     <p className="font-semibold text-slate-800">{item.chiefComplaint}</p>
                     <p className="text-slate-600">{item.symptoms}</p>
@@ -516,7 +939,7 @@ export const PatientPortalPage: React.FC = () => {
                 <div
                   key={item.key}
                   className={`rounded-xl border p-4 flex items-start justify-between gap-4 ${
-                    on ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50'
+                    on ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-slate-50'
                   }`}
                 >
                   <div>
@@ -529,7 +952,7 @@ export const PatientPortalPage: React.FC = () => {
                     aria-checked={on}
                     onClick={() => toggleConsent(activePatient.id, item.key)}
                     className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                      on ? 'bg-emerald-600' : 'bg-slate-300'
+                      on ? 'bg-emerald-500' : 'bg-slate-300'
                     }`}
                   >
                     <span
@@ -565,7 +988,7 @@ export const PatientPortalPage: React.FC = () => {
               <p className="text-xs text-slate-500 col-span-2">{t.noMemories}</p>
             ) : (
               filteredMemories.map((evt) => (
-                <div key={evt.id} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-1.5">
+                <div key={evt.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-700">{evt.date} · {evt.time}</span>
                     <StatusBadge label={evt.type} tone={evt.type === 'alert' ? 'rose' : 'teal'} />
@@ -586,7 +1009,7 @@ export const PatientPortalPage: React.FC = () => {
             <h2 className="text-lg font-bold text-slate-900">{t.uploadTitle}</h2>
             <p className="text-xs text-slate-600">{t.uploadDesc}</p>
             <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileChange} />
-            <div className="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center space-y-3">
+            <div className="rounded-2xl border-2 border-dashed border-teal-200 bg-teal-50/40 p-6 text-center space-y-3">
               <Upload className="h-8 w-8 text-teal-600 mx-auto" />
               <div className="flex flex-col gap-2">
                 <button
@@ -601,7 +1024,7 @@ export const PatientPortalPage: React.FC = () => {
                       activePatient.id,
                       'Urine Microalbumin Panel (Sample Upload)',
                       'Lab Report',
-                      'Key finding: Urine microalbumin/creatinine ratio 24 mg/g (Normal <30 mg/g). Synthetic sample report uploaded from Patient Portal.'
+                      'Key finding: Urine microalbumin/creatinine ratio 24 mg/g (Normal <30 mg/g). Uploaded from Patient Portal.'
                     )
                   }
                   className="tc-btn-secondary text-xs"
@@ -626,7 +1049,7 @@ export const PatientPortalPage: React.FC = () => {
                       highlightSnippet: d.fullText[0]?.highlightTokens?.[0] ?? '',
                     })
                   }
-                  className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-teal-300 hover:bg-teal-50/40"
+                  className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-teal-300 hover:bg-teal-50/40 transition-colors"
                 >
                   <div>
                     <p className="text-sm font-bold text-slate-900">{d.title}</p>
@@ -640,45 +1063,363 @@ export const PatientPortalPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 6: Medicine Adherence */}
+      {/* TAB 6: UPGRADED MEDICINE TRACKER */}
       {activeTab === 'adherence' && (
-        <div className="tc-card p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">{t.adherenceTitle}</h2>
-              <p className="text-xs text-slate-600">{t.adherenceDesc}</p>
+        <div className="space-y-5">
+          {/* Summary Banner with SVG Progress Ring */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div className="xl:col-span-7 tc-card p-6 flex flex-wrap items-center justify-between gap-6">
+              <div className="flex items-center gap-5">
+                <div className="relative h-28 w-28 shrink-0">
+                  <svg className="h-28 w-28 -rotate-90" viewBox="0 0 112 112">
+                    <circle cx="56" cy="56" r={ringR} stroke="#ECF1EF" strokeWidth="10" fill="none" />
+                    <circle
+                      cx="56"
+                      cy="56"
+                      r={ringR}
+                      stroke={adherencePct >= 75 ? '#24825C' : adherencePct >= 40 ? '#237D74' : '#C9842E'}
+                      strokeWidth="10"
+                      strokeLinecap="round"
+                      fill="none"
+                      strokeDasharray={ringCirc}
+                      strokeDashoffset={ringOffset}
+                      className="transition-all duration-500"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-2xl font-extrabold text-slate-900">{adherencePct}%</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Today</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h2 className="text-lg font-extrabold text-slate-900">{t.adherenceTitle}</h2>
+                  <p className="text-xs text-slate-600 max-w-sm">
+                    Track doses by time of day, monitor remaining pill stock, snooze reminders, or listen to your schedule aloud.
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <StatusBadge label={`${takenCount} Taken`} tone="green" dot />
+                    <StatusBadge label={`${pendingCount} Pending`} tone="teal" dot />
+                    {snoozedCount > 0 && <StatusBadge label={`${snoozedCount} Snoozed`} tone="amber" dot />}
+                    {skippedCount > 0 && <StatusBadge label={`${skippedCount} Skipped`} tone="rose" dot />}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-center w-full sm:w-auto">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Streak</p>
+                  <p className="text-xl font-extrabold text-emerald-900">{streakDays}d</p>
+                </div>
+                <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-teal-700">7-Day Avg</p>
+                  <p className="text-xl font-extrabold text-teal-900">{weeklyAvg}%</p>
+                </div>
+              </div>
             </div>
-            <div className="text-right">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t.todayProgress}</p>
-              <p className="text-2xl font-extrabold text-teal-700">{adherencePct}%</p>
+
+            {/* 7-Day Mini Adherence Chart */}
+            <div className="xl:col-span-5 tc-card p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">Weekly Adherence Trend</h3>
+                <div className="flex items-center gap-1.5">
+                  {ttsAvailable && (
+                    <button
+                      type="button"
+                      onClick={readScheduleAloud}
+                      className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                    >
+                      {isSpeaking && speakingTag === 'schedule' ? (
+                        <>
+                          <VolumeX className="h-3.5 w-3.5" /> Stop
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="h-3.5 w-3.5" /> Read Aloud
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowAddDose((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-500"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add Dose
+                  </button>
+                </div>
+              </div>
+              <div className="h-32 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={activePatient.adherenceSeries} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DAE4E1" vertical={false} />
+                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#647C78' }} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#647C78' }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#BECECA', fontSize: 12 }} />
+                    <Bar dataKey="percent" name="Adherence %" fill="#237D74" radius={[6, 6, 0, 0]} maxBarSize={26} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {activePatient.adherenceChecklist.map((item) => (
-              <div
-                key={item.id}
-                className={`rounded-xl border p-4 flex items-center justify-between gap-3 transition-colors ${
-                  item.taken ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-white'
-                }`}
-              >
+          {/* Low-Stock Refill Alert */}
+          {lowStockItems.length > 0 && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/90 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-bold text-slate-900">{item.label}</p>
-                  <p className="text-xs text-slate-500">{item.schedule}</p>
+                  <p className="text-sm font-bold text-amber-900">
+                    Low Medicine Stock Detected ({lowStockItems.length} schedule{lowStockItems.length > 1 ? 's' : ''})
+                  </p>
+                  <p className="text-xs text-amber-800">
+                    {lowStockItems[0].label} has only <strong>{lowStockItems[0].pillsRemaining} tablet(s)</strong> left. Request a prescription renewal before running out.
+                  </p>
                 </div>
-                <button
-                  onClick={() => toggleAdherenceDose(activePatient.id, item.id)}
-                  className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                    item.taken
-                      ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                      : 'border border-slate-300 bg-white text-slate-700 hover:bg-teal-50 hover:border-teal-300'
-                  }`}
-                >
-                  {item.taken ? `✓ ${t.takenLabel}` : t.markTaken}
+              </div>
+              <button
+                type="button"
+                onClick={() => requestRefillReminder(activePatient.id, lowStockItems[0].label)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-amber-500"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Request Refill
+              </button>
+            </div>
+          )}
+
+          {/* Add Custom Dose Form */}
+          {showAddDose && (
+            <form onSubmit={handleAddDoseSubmit} className="tc-card p-5 border-teal-200 bg-teal-50/40 space-y-3 tc-fade-up">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">Add Medicine to Daily Schedule</h3>
+                <button type="button" onClick={() => setShowAddDose(false)} className="rounded-lg p-1 hover:bg-white">
+                  <X className="h-4 w-4 text-slate-500" />
                 </button>
               </div>
-            ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                <div className="lg:col-span-2">
+                  <label className="text-[11px] font-semibold text-slate-700">Medicine &amp; Strength</label>
+                  <input value={newMedLabel} onChange={(e) => setNewMedLabel(e.target.value)} placeholder="e.g., Vitamin D3 1000 IU" className="tc-input mt-1 text-xs" required />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-700">Time of Day</label>
+                  <select value={newMedSlot} onChange={(e) => setNewMedSlot(e.target.value as TimeSlot)} className="tc-input mt-1 text-xs">
+                    <option value="Morning">Morning</option>
+                    <option value="Afternoon">Afternoon</option>
+                    <option value="Evening">Evening</option>
+                    <option value="Night">Night</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-700">Clock Time</label>
+                  <input value={newMedTime} onChange={(e) => setNewMedTime(e.target.value)} className="tc-input mt-1 text-xs" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-700">Meal Timing</label>
+                  <select value={newMedMeal} onChange={(e) => setNewMedMeal(e.target.value as MealTiming)} className="tc-input mt-1 text-xs">
+                    <option value="Before Meal">Before Meal</option>
+                    <option value="After Meal">After Meal</option>
+                    <option value="With Food">With Food</option>
+                    <option value="Empty Stomach">Empty Stomach</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-700">Pills in Stock</label>
+                  <input value={newMedStock} onChange={(e) => setNewMedStock(e.target.value)} type="number" min={0} className="tc-input mt-1 text-xs" />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <input
+                  value={newMedNote}
+                  onChange={(e) => setNewMedNote(e.target.value)}
+                  placeholder="Optional note (e.g., take with warm water)"
+                  className="tc-input text-xs flex-1 min-w-[200px]"
+                />
+                <button type="submit" className="tc-btn-primary py-2 text-xs">
+                  Save to Schedule
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Filter Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {(['All', 'Pending', 'Taken', 'Snoozed', 'Skipped'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setDoseFilter(f)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    doseFilter === f
+                      ? 'bg-teal-700 text-white'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-slate-500">
+              Showing {filteredChecklist.length} of {checklist.length} scheduled doses
+            </span>
           </div>
+
+          {/* Time-of-Day Grouped Cards */}
+          {groupedSlots.length === 0 ? (
+            <div className="tc-card p-8 text-center text-sm text-slate-500">
+              No scheduled doses match the “{doseFilter}” filter.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {groupedSlots.map(({ slot, icon: SlotIcon, tint, items }) => (
+                <div key={slot} className="space-y-2.5">
+                  <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold ${tint}`}>
+                    <SlotIcon className="h-3.5 w-3.5" />
+                    {slot} ({items.length})
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {items.map((item) => {
+                      const effStatus = item.status ?? (item.taken ? 'Taken' : 'Pending');
+                      const lowStock =
+                        typeof item.pillsRemaining === 'number' &&
+                        item.pillsRemaining <= (item.refillThreshold ?? 7);
+                      const stockPct =
+                        typeof item.pillsRemaining === 'number'
+                          ? Math.min(100, Math.round((item.pillsRemaining / 30) * 100))
+                          : 0;
+
+                      return (
+                        <div
+                          key={item.id}
+                          className={`tc-card p-4 space-y-3 border ${
+                            effStatus === 'Taken'
+                              ? 'border-emerald-200 bg-emerald-50/40'
+                              : effStatus === 'Skipped'
+                              ? 'border-rose-200 bg-rose-50/40'
+                              : effStatus === 'Snoozed'
+                              ? 'border-amber-200 bg-amber-50/40'
+                              : 'border-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-bold text-slate-900">{item.label}</p>
+                                {item.mealTiming && (
+                                  <span className="rounded-md bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                    {item.mealTiming}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                {item.schedule}
+                                {item.takenAt && <span className="text-emerald-700 font-medium">· {item.takenAt}</span>}
+                              </p>
+                              {item.dosageNote && (
+                                <p className="text-[11px] text-slate-600 mt-1">{item.dosageNote}</p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <StatusBadge
+                                label={effStatus}
+                                tone={
+                                  effStatus === 'Taken'
+                                    ? 'green'
+                                    : effStatus === 'Skipped'
+                                    ? 'rose'
+                                    : effStatus === 'Snoozed'
+                                    ? 'amber'
+                                    : 'slate'
+                                }
+                                dot
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removeAdherenceDose(activePatient.id, item.id)}
+                                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                title="Remove dose"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Pill Stock Bar */}
+                          {typeof item.pillsRemaining === 'number' && (
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className={lowStock ? 'font-bold text-amber-800' : 'text-slate-500'}>
+                                  {item.pillsRemaining} tablet(s) remaining{lowStock ? ' — Low Stock' : ''}
+                                </span>
+                                {lowStock && (
+                                  <button
+                                    type="button"
+                                    onClick={() => requestRefillReminder(activePatient.id, item.label)}
+                                    className="font-semibold text-amber-800 underline hover:text-amber-950"
+                                  >
+                                    Request Refill
+                                  </button>
+                                )}
+                              </div>
+                              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all ${lowStock ? 'bg-amber-500' : 'bg-teal-500'}`}
+                                  style={{ width: `${stockPct}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Action Buttons */}
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            {effStatus !== 'Taken' ? (
+                              <button
+                                type="button"
+                                onClick={() => setAdherenceDoseStatus(activePatient.id, item.id, 'Taken')}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
+                              >
+                                <Check className="h-3.5 w-3.5" /> {t.markTaken}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setAdherenceDoseStatus(activePatient.id, item.id, 'Pending')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                              >
+                                <RotateCcw className="h-3 w-3" /> Undo
+                              </button>
+                            )}
+                            {effStatus !== 'Snoozed' && effStatus !== 'Taken' && (
+                              <button
+                                type="button"
+                                onClick={() => setAdherenceDoseStatus(activePatient.id, item.id, 'Snoozed')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                              >
+                                <Clock className="h-3 w-3" /> Snooze
+                              </button>
+                            )}
+                            {effStatus !== 'Skipped' && effStatus !== 'Taken' && (
+                              <button
+                                type="button"
+                                onClick={() => setAdherenceDoseStatus(activePatient.id, item.id, 'Skipped')}
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                              >
+                                <X className="h-3 w-3" /> Skip
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

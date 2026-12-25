@@ -130,6 +130,20 @@ export interface HealthMeasurement {
   forecastUpper?: number;
 }
 
+export interface AdherenceDose {
+  id: string;
+  label: string;
+  schedule: string;
+  taken: boolean;
+  status?: 'Pending' | 'Taken' | 'Skipped' | 'Snoozed';
+  timeOfDay?: 'Morning' | 'Afternoon' | 'Evening' | 'Night';
+  mealTiming?: 'Before Meal' | 'After Meal' | 'With Food' | 'Empty Stomach';
+  takenAt?: string;
+  pillsRemaining?: number;
+  refillThreshold?: number;
+  dosageNote?: string;
+}
+
 export interface PatientRecord {
   id: string;
   mrn: string;
@@ -152,7 +166,7 @@ export interface PatientRecord {
   previousConsultations: PreviousConsultation[];
   measurements: HealthMeasurement[];
   adherenceSeries: Array<{ day: string; percent: number; taken: number; scheduled: number }>;
-  adherenceChecklist: Array<{ id: string; label: string; schedule: string; taken: boolean }>;
+  adherenceChecklist: AdherenceDose[];
   summaryFacts: ClinicalFactItem[];
   careInstructions: Array<{
     id: string;

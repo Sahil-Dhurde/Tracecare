@@ -191,31 +191,31 @@ export const HealthProgressPage: React.FC = () => {
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={actualMeasurements} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#64748B' }} domain={['auto', 'auto']} />
-                <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#CBD5E1', fontSize: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DAE4E1" />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#647C78' }} />
+                <YAxis tick={{ fontSize: 12, fill: '#647C78' }} domain={['auto', 'auto']} />
+                <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#BECECA', fontSize: 12 }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 {metric === 'hba1c' && (
                   <>
-                    <ReferenceLine y={7.0} stroke="#16A34A" strokeDasharray="4 4" label={{ value: 'Target 7.0%', fontSize: 11, fill: '#15803D', position: 'insideTopRight' }} />
-                    <Line type="monotone" dataKey="hba1c" name="HbA1c (%)" stroke="#0D9488" strokeWidth={3} dot={{ r: 5 }} />
+                    <ReferenceLine y={7.0} stroke="#24825C" strokeDasharray="4 4" label={{ value: 'Target 7.0%', fontSize: 11, fill: '#1E684B', position: 'insideTopRight' }} />
+                    <Line type="monotone" dataKey="hba1c" name="HbA1c (%)" stroke="#237D74" strokeWidth={3} dot={{ r: 5 }} />
                   </>
                 )}
                 {metric === 'fastingGlucose' && (
                   <>
-                    <ReferenceLine y={130} stroke="#16A34A" strokeDasharray="4 4" label={{ value: 'Ref 130', fontSize: 11, fill: '#15803D', position: 'insideTopRight' }} />
-                    <Line type="monotone" dataKey="fastingGlucose" name="Fasting Glucose (mg/dL)" stroke="#0D9488" strokeWidth={3} dot={{ r: 5 }} />
+                    <ReferenceLine y={130} stroke="#24825C" strokeDasharray="4 4" label={{ value: 'Ref 130', fontSize: 11, fill: '#1E684B', position: 'insideTopRight' }} />
+                    <Line type="monotone" dataKey="fastingGlucose" name="Fasting Glucose (mg/dL)" stroke="#237D74" strokeWidth={3} dot={{ r: 5 }} />
                   </>
                 )}
                 {metric === 'bp' && (
                   <>
-                    <Line type="monotone" dataKey="systolicBp" name="Systolic (mmHg)" stroke="#0F172A" strokeWidth={2.5} dot={{ r: 4 }} />
-                    <Line type="monotone" dataKey="diastolicBp" name="Diastolic (mmHg)" stroke="#0D9488" strokeWidth={2.5} dot={{ r: 4 }} />
+                    <Line type="monotone" dataKey="systolicBp" name="Systolic (mmHg)" stroke="#162F38" strokeWidth={2.5} dot={{ r: 4 }} />
+                    <Line type="monotone" dataKey="diastolicBp" name="Diastolic (mmHg)" stroke="#237D74" strokeWidth={2.5} dot={{ r: 4 }} />
                   </>
                 )}
                 {metric === 'weightKg' && (
-                  <Line type="monotone" dataKey="weightKg" name="Weight (kg)" stroke="#0F172A" strokeWidth={3} dot={{ r: 5 }} />
+                  <Line type="monotone" dataKey="weightKg" name="Weight (kg)" stroke="#162F38" strokeWidth={3} dot={{ r: 5 }} />
                 )}
               </LineChart>
             </ResponsiveContainer>
@@ -238,11 +238,11 @@ export const HealthProgressPage: React.FC = () => {
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={activePatient.adherenceSeries} margin={{ top: 10, right: 10, left: -12, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#64748B' }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#64748B' }} unit="%" />
-                <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#CBD5E1', fontSize: 12 }} />
-                <Bar dataKey="percent" name="Adherence %" fill="#0D9488" radius={[6, 6, 0, 0]} maxBarSize={38} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DAE4E1" vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#647C78' }} />
+                <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#647C78' }} unit="%" />
+                <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#BECECA', fontSize: 12 }} />
+                <Bar dataKey="percent" name="Adherence %" fill="#237D74" radius={[6, 6, 0, 0]} maxBarSize={38} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -273,24 +273,24 @@ export const HealthProgressPage: React.FC = () => {
           {hasForecast ? (
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={fullSeries} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#64748B' }} domain={[105, 175]} />
-                <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#CBD5E1', fontSize: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DAE4E1" />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#647C78' }} />
+                <YAxis tick={{ fontSize: 12, fill: '#647C78' }} domain={[105, 175]} />
+                <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#BECECA', fontSize: 12 }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Area
                   type="monotone"
                   dataKey="forecastRange"
                   name="Illustrative Band (Simulated)"
                   stroke="none"
-                  fill="#FDE68A"
+                  fill="#F2DBB3"
                   fillOpacity={0.55}
                 />
                 <Line
                   type="monotone"
                   dataKey="actualGlucose"
                   name="Recorded Fasting Glucose (mg/dL)"
-                  stroke="#0F172A"
+                  stroke="#162F38"
                   strokeWidth={3}
                   dot={{ r: 5 }}
                   connectNulls={false}
@@ -299,10 +299,10 @@ export const HealthProgressPage: React.FC = () => {
                   type="monotone"
                   dataKey="simulatedForecast"
                   name="Simulated Forecast (Non-Clinical)*"
-                  stroke="#D97706"
+                  stroke="#C9842E"
                   strokeWidth={2.5}
                   strokeDasharray="6 4"
-                  dot={{ r: 4, fill: '#D97706' }}
+                  dot={{ r: 4, fill: '#C9842E' }}
                   connectNulls
                 />
               </ComposedChart>

@@ -14,6 +14,8 @@ import {
 } from '../data/seedData';
 import { SIMULATED_CONSULTATION_TRANSCRIPT } from '../data/transcripts';
 import {
+  AdherenceDose,
+  Allergy,
   Appointment,
   AuditLogEntry,
   AuthCredential,
@@ -26,7 +28,6 @@ import {
   LoginHistoryEntry,
   Medication,
   MedicationConflict,
-  Allergy,
   PatientRecord,
   SecuritySettings,
   SessionInfo,
@@ -219,11 +220,16 @@ interface TraceCareContextValue extends PersistedState {
   addAuditLog: (action: string, module: string, details: string, severity?: AuditLogEntry['severity'], patientId?: string) => void;
   toggleConsent: (patientId: string, key: 'recordingConsent' | 'aiSummaryConsent' | 'reminderConsent' | 'crossDocSafetyConsent') => void;
   toggleTranscriptBookmark: (lineId: string) => void;
+  appendLiveTranscriptLine: (speaker: 'Doctor' | 'Patient', text: string, lang: LanguageCode, tag?: TranscriptLine['tag']) => void;
   saveTranscriptToRecord: (patientId: string, durationLabel: string) => void;
   markSummaryGenerated: (patientId: string) => void;
   saveSoapNote: (note: SoapNote, actionLabel?: string, severity?: AuditLogEntry['severity']) => void;
   verifyConflict: (conflictId: string, status: MedicationConflict['status'], note: string) => void;
   toggleAdherenceDose: (patientId: string, checklistId: string) => void;
+  setAdherenceDoseStatus: (patientId: string, checklistId: string, status: 'Pending' | 'Taken' | 'Skipped' | 'Snoozed') => void;
+  addAdherenceDose: (patientId: string, dose: Omit<AdherenceDose, 'id' | 'taken'>) => void;
+  removeAdherenceDose: (patientId: string, checklistId: string) => void;
+  requestRefillReminder: (patientId: string, medicineLabel: string) => void;
   submitPatientIntake: (patientId: string, intake: { chiefComplaint: string; symptoms: string; duration: string; feeling: string; method: 'Voice (Live)' | 'Voice (Simulated)' | 'Form' }) => void;
   addAllergy: (patientId: string, input: { substance: string; reaction: string; severity: Allergy['severity'] }) => void;
   removeAllergy: (patientId: string, allergyId: string) => void;
@@ -504,6 +510,49 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }));
   };
 
+  const appendLiveTranscriptLine = (
+    speaker: 'Doctor' | 'Patient',
+    text: string,
+    lang: LanguageCode,
+    tag?: TranscriptLine['tag']
+  ) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const d = new Date();
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    setState((prev) => {
+      const doctorName = prev.users.find((u) => u.role === 'doctor')?.name ?? 'Dr. Ananya Deshmukh';
+      const patientName = prev.patients.find((p) => p.id === prev.activePatientId)?.name ?? 'Patient';
+      const newLine: TranscriptLine = {
+        id: `tr-live-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        timestamp: `${mm}:${ss}`,
+        speaker,
+        speakerName: speaker === 'Doctor' ? doctorName : patientName,
+        text: {
+          en: lang === 'en' ? clean : clean,
+          hi: lang === 'hi' ? clean : clean,
+          mr: lang === 'mr' ? clean : clean,
+        },
+        tag,
+      };
+      return {
+        ...prev,
+        transcript: [...prev.transcript, newLine],
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Live Voice Utterance Captured',
+            'Consultation Memory',
+            `${speaker} (${lang.toUpperCase()}): "${clean.slice(0, 80)}${clean.length > 80 ? '…' : ''}"`,
+            'info'
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+  };
+
   const saveTranscriptToRecord = (patientId: string, durationLabel: string) => {
     const ts = nowLabel();
     setState((prev) => {
@@ -678,22 +727,184 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     showToast('Physician verification saved, medication badge updated & logged.', 'success');
   };
 
-  const toggleAdherenceDose = (patientId: string, checklistId: string) => {
+  const setAdherenceDoseStatus = (
+    patientId: string,
+    checklistId: string,
+    status: 'Pending' | 'Taken' | 'Skipped' | 'Snoozed'
+  ) => {
+    const timeOnly = nowLabel().split(' ').slice(1).join(' ');
     setState((prev) => {
+      let targetLabel = '';
       const patients = prev.patients.map((p) => {
         if (p.id !== patientId) return p;
-        const checklist = p.adherenceChecklist.map((item) =>
-          item.id === checklistId ? { ...item, taken: !item.taken } : item
-        );
-        const takenCount = checklist.filter((i) => i.taken).length;
+        const checklist = p.adherenceChecklist.map((item) => {
+          if (item.id !== checklistId) return item;
+          targetLabel = item.label;
+          const wasTaken = Boolean(item.taken || item.status === 'Taken');
+          const willBeTaken = status === 'Taken';
+          let nextStock = item.pillsRemaining;
+          if (typeof nextStock === 'number') {
+            if (!wasTaken && willBeTaken) nextStock = Math.max(0, nextStock - 1);
+            else if (wasTaken && !willBeTaken) nextStock = nextStock + 1;
+          }
+          return {
+            ...item,
+            taken: willBeTaken,
+            status,
+            takenAt: willBeTaken ? `Taken ${timeOnly}` : status === 'Snoozed' ? `Snoozed ${timeOnly}` : undefined,
+            pillsRemaining: nextStock,
+          };
+        });
+        const takenCount = checklist.filter((i) => i.taken || i.status === 'Taken').length;
         const pct = checklist.length > 0 ? Math.round((takenCount / checklist.length) * 100) : 0;
         const adherenceSeries = p.adherenceSeries.map((pt, idx) =>
-          idx === p.adherenceSeries.length - 1 ? { ...pt, percent: pct, taken: takenCount, scheduled: checklist.length } : pt
+          idx === p.adherenceSeries.length - 1
+            ? { ...pt, percent: pct, taken: takenCount, scheduled: checklist.length }
+            : pt
         );
         return { ...p, adherenceChecklist: checklist, adherenceSeries };
       });
-      return { ...prev, patients };
+      return {
+        ...prev,
+        patients,
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            `Dose Marked ${status}`,
+            'Medicine Tracker',
+            `${targetLabel || checklistId} updated to ${status} at ${timeOnly}.`,
+            status === 'Taken' ? 'success' : status === 'Skipped' ? 'warning' : 'info',
+            patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
     });
+    showToast(
+      status === 'Taken'
+        ? 'Dose marked taken & pill count updated.'
+        : status === 'Snoozed'
+        ? 'Dose snoozed for later today.'
+        : status === 'Skipped'
+        ? 'Dose logged as skipped.'
+        : 'Dose reset to pending.',
+      status === 'Skipped' ? 'warning' : 'success'
+    );
+  };
+
+  const toggleAdherenceDose = (patientId: string, checklistId: string) => {
+    const patient = state.patients.find((p) => p.id === patientId);
+    const target = patient?.adherenceChecklist.find((i) => i.id === checklistId);
+    const isTaken = Boolean(target?.taken || target?.status === 'Taken');
+    setAdherenceDoseStatus(patientId, checklistId, isTaken ? 'Pending' : 'Taken');
+  };
+
+  const addAdherenceDose = (patientId: string, dose: Omit<AdherenceDose, 'id' | 'taken'>) => {
+    setState((prev) => {
+      const patients = prev.patients.map((p) => {
+        if (p.id !== patientId) return p;
+        const newItem: AdherenceDose = {
+          ...dose,
+          id: `adh-${Date.now()}`,
+          taken: false,
+          status: 'Pending',
+        };
+        const checklist = [...p.adherenceChecklist, newItem];
+        const takenCount = checklist.filter((i) => i.taken || i.status === 'Taken').length;
+        const pct = checklist.length > 0 ? Math.round((takenCount / checklist.length) * 100) : 0;
+        const adherenceSeries = p.adherenceSeries.map((pt, idx) =>
+          idx === p.adherenceSeries.length - 1
+            ? { ...pt, percent: pct, taken: takenCount, scheduled: checklist.length }
+            : pt
+        );
+        return { ...p, adherenceChecklist: checklist, adherenceSeries };
+      });
+      return {
+        ...prev,
+        patients,
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Medicine Schedule Added',
+            'Medicine Tracker',
+            `Added "${dose.label}" (${dose.schedule}).`,
+            'success',
+            patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast(`Added "${dose.label}" to daily medicine tracker.`, 'success');
+  };
+
+  const removeAdherenceDose = (patientId: string, checklistId: string) => {
+    setState((prev) => {
+      const patients = prev.patients.map((p) => {
+        if (p.id !== patientId) return p;
+        const checklist = p.adherenceChecklist.filter((i) => i.id !== checklistId);
+        const takenCount = checklist.filter((i) => i.taken || i.status === 'Taken').length;
+        const pct = checklist.length > 0 ? Math.round((takenCount / checklist.length) * 100) : 0;
+        const adherenceSeries = p.adherenceSeries.map((pt, idx) =>
+          idx === p.adherenceSeries.length - 1
+            ? { ...pt, percent: pct, taken: takenCount, scheduled: checklist.length }
+            : pt
+        );
+        return { ...p, adherenceChecklist: checklist, adherenceSeries };
+      });
+      return {
+        ...prev,
+        patients,
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Medicine Schedule Removed',
+            'Medicine Tracker',
+            `Removed scheduled dose ${checklistId}.`,
+            'info',
+            patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Removed dose from daily schedule.', 'info');
+  };
+
+  const requestRefillReminder = (patientId: string, medicineLabel: string) => {
+    const ts = nowLabel();
+    const patient = state.patients.find((p) => p.id === patientId);
+    const patientName = patient?.name ?? activePatient.name;
+    const newRem: FollowUpReminder = {
+      id: `rem-refill-${Date.now()}`,
+      patientId,
+      patientName,
+      category: 'Prescription Renewal',
+      title: `Refill Request: ${medicineLabel}`,
+      scheduledFor: '2026-12-23 · 10:00 AM',
+      channel: 'Simulated In-App',
+      doctorApproved: false,
+      patientConfirmed: true,
+      patientConfirmedAt: ts,
+      deliveryStatus: 'Awaiting Approvals',
+      lastActionNote: 'Low-stock refill requested from Patient Portal Medicine Tracker — awaiting doctor sign-off.',
+    };
+    setState((prev) => ({
+      ...prev,
+      reminders: [newRem, ...prev.reminders],
+      auditLogs: [
+        makeAuditEntry(
+          prev,
+          'Prescription Refill Requested',
+          'Medicine Tracker',
+          `Patient requested renewal reminder for ${medicineLabel}.`,
+          'warning',
+          patientId
+        ),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast(`Refill request sent for ${medicineLabel} (pending doctor approval).`, 'success');
   };
 
   const submitPatientIntake = (
@@ -1759,11 +1970,16 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         addAuditLog,
         toggleConsent,
         toggleTranscriptBookmark,
+        appendLiveTranscriptLine,
         saveTranscriptToRecord,
         markSummaryGenerated,
         saveSoapNote,
         verifyConflict,
         toggleAdherenceDose,
+        setAdherenceDoseStatus,
+        addAdherenceDose,
+        removeAdherenceDose,
+        requestRefillReminder,
         submitPatientIntake,
         addAllergy,
         removeAllergy,
