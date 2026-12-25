@@ -142,6 +142,20 @@ export interface AdherenceDose {
   pillsRemaining?: number;
   refillThreshold?: number;
   dosageNote?: string;
+  stripSize?: number;
+  stripPriceInr?: number;
+  dosesPerDay?: number;
+  snoozeUntil?: number | null;
+  snoozeMinutes?: number;
+}
+
+export interface AdherenceDayRecord {
+  date: string;
+  dayLabel: string;
+  status: 'taken' | 'partial' | 'snoozed' | 'skipped' | 'none';
+  taken: number;
+  scheduled: number;
+  percent: number;
 }
 
 export interface PatientRecord {

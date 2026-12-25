@@ -227,6 +227,9 @@ interface TraceCareContextValue extends PersistedState {
   verifyConflict: (conflictId: string, status: MedicationConflict['status'], note: string) => void;
   toggleAdherenceDose: (patientId: string, checklistId: string) => void;
   setAdherenceDoseStatus: (patientId: string, checklistId: string, status: 'Pending' | 'Taken' | 'Skipped' | 'Snoozed') => void;
+  snoozeDoseWithTimer: (patientId: string, checklistId: string, minutes: number) => void;
+  updateDoseStockAndPack: (patientId: string, checklistId: string, patch: { pillsRemaining?: number; stripSize?: number; stripPriceInr?: number; dosesPerDay?: number }) => void;
+  sendCaregiverCheckIn: (patientId: string, note: string) => void;
   addAdherenceDose: (patientId: string, dose: Omit<AdherenceDose, 'id' | 'taken'>) => void;
   removeAdherenceDose: (patientId: string, checklistId: string) => void;
   requestRefillReminder: (patientId: string, medicineLabel: string) => void;
@@ -753,6 +756,8 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             status,
             takenAt: willBeTaken ? `Taken ${timeOnly}` : status === 'Snoozed' ? `Snoozed ${timeOnly}` : undefined,
             pillsRemaining: nextStock,
+            snoozeUntil: status === 'Snoozed' ? item.snoozeUntil ?? null : null,
+            snoozeMinutes: status === 'Snoozed' ? item.snoozeMinutes : undefined,
           };
         });
         const takenCount = checklist.filter((i) => i.taken || i.status === 'Taken').length;
@@ -797,6 +802,116 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const target = patient?.adherenceChecklist.find((i) => i.id === checklistId);
     const isTaken = Boolean(target?.taken || target?.status === 'Taken');
     setAdherenceDoseStatus(patientId, checklistId, isTaken ? 'Pending' : 'Taken');
+  };
+
+  const snoozeDoseWithTimer = (patientId: string, checklistId: string, minutes: number) => {
+    const ms = minutes < 1 ? Math.round(minutes * 60_000) : minutes * 60_000;
+    const until = Date.now() + ms;
+    const labelTime = minutes < 1 ? `${Math.round(minutes * 60)}s demo` : `${minutes} min`;
+    setState((prev) => {
+      let doseName = '';
+      const patients = prev.patients.map((p) => {
+        if (p.id !== patientId) return p;
+        return {
+          ...p,
+          adherenceChecklist: p.adherenceChecklist.map((item) => {
+            if (item.id !== checklistId) return item;
+            doseName = item.label;
+            return {
+              ...item,
+              taken: false,
+              status: 'Snoozed' as const,
+              takenAt: `Snoozed (${labelTime})`,
+              snoozeUntil: until,
+              snoozeMinutes: minutes,
+            };
+          }),
+        };
+      });
+      return {
+        ...prev,
+        patients,
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Smart Snooze Armed',
+            'Medicine Tracker',
+            `Reminder for ${doseName || checklistId} snoozed for ${labelTime}.`,
+            'info',
+            patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast(`Smart reminder snoozed for ${labelTime}.`, 'info');
+  };
+
+  const updateDoseStockAndPack = (
+    patientId: string,
+    checklistId: string,
+    patch: { pillsRemaining?: number; stripSize?: number; stripPriceInr?: number; dosesPerDay?: number }
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      patients: prev.patients.map((p) =>
+        p.id !== patientId
+          ? p
+          : {
+              ...p,
+              adherenceChecklist: p.adherenceChecklist.map((item) =>
+                item.id !== checklistId ? item : { ...item, ...patch }
+              ),
+            }
+      ),
+      auditLogs: [
+        makeAuditEntry(
+          prev,
+          'Pharmacy Pack Updated',
+          'Medicine Tracker',
+          `Updated supply/strip pricing for dose ${checklistId}.`,
+          'info',
+          patientId
+        ),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast('Refill pack & cost estimate updated.', 'success');
+  };
+
+  const sendCaregiverCheckIn = (patientId: string, note: string) => {
+    const clean = note.trim();
+    if (!clean) return;
+    const ts = nowLabel();
+    setState((prev) => {
+      const target = prev.patients.find((p) => p.id === patientId);
+      const evt: TimelineEvent = {
+        id: `tl-cg-${Date.now()}`,
+        patientId,
+        date: '2026-12-20',
+        time: ts.split(' ').slice(1).join(' '),
+        type: 'reminder',
+        title: 'Caregiver Family Check-In Logged',
+        summary: clean,
+        actor: target?.emergencyContact.split('—')[0].trim() || 'Family Caregiver',
+      };
+      return {
+        ...prev,
+        timeline: [evt, ...prev.timeline],
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Caregiver Check-In Shared',
+            'Caregiver Sync',
+            clean,
+            'success',
+            patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Caregiver check-in logged to patient timeline.', 'success');
   };
 
   const addAdherenceDose = (patientId: string, dose: Omit<AdherenceDose, 'id' | 'taken'>) => {
@@ -1977,6 +2092,9 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         verifyConflict,
         toggleAdherenceDose,
         setAdherenceDoseStatus,
+        snoozeDoseWithTimer,
+        updateDoseStockAndPack,
+        sendCaregiverCheckIn,
         addAdherenceDose,
         removeAdherenceDose,
         requestRefillReminder,

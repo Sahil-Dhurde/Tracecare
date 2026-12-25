@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -145,6 +146,7 @@ export const PatientPortalPage: React.FC = () => {
   } = useTraceCare();
 
   const t = PORTAL_I18N[language];
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<PortalTab>('overview');
   const [memoryQuery, setMemoryQuery] = useState('');
 
@@ -1066,18 +1068,33 @@ export const PatientPortalPage: React.FC = () => {
       {/* TAB 6: UPGRADED MEDICINE TRACKER */}
       {activeTab === 'adherence' && (
         <div className="space-y-5">
+          {/* Quick launch banner to the full Adherence & Caregiver Hub */}
+          <div className="tc-navy-card rounded-2xl px-5 py-3.5 text-white flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold">Want Smart Snooze Alerts, Caregiver Sync, Refill Cost &amp; 28-Day Heatmap?</p>
+              <p className="text-xs text-teal-100/90">Open the dedicated Medicine &amp; Adherence Hub — synced live with this schedule.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/adherence')}
+              className="rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-navy-900 shadow-md hover:bg-teal-50 transition-all"
+            >
+              Open Full Hub →
+            </button>
+          </div>
+
           {/* Summary Banner with SVG Progress Ring */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
             <div className="xl:col-span-7 tc-card p-6 flex flex-wrap items-center justify-between gap-6">
               <div className="flex items-center gap-5">
                 <div className="relative h-28 w-28 shrink-0">
                   <svg className="h-28 w-28 -rotate-90" viewBox="0 0 112 112">
-                    <circle cx="56" cy="56" r={ringR} stroke="#ECF1EF" strokeWidth="10" fill="none" />
+                    <circle cx="56" cy="56" r={ringR} stroke="#EEF0F8" strokeWidth="10" fill="none" />
                     <circle
                       cx="56"
                       cy="56"
                       r={ringR}
-                      stroke={adherencePct >= 75 ? '#24825C' : adherencePct >= 40 ? '#237D74' : '#C9842E'}
+                      stroke={adherencePct >= 75 ? '#188F71' : adherencePct >= 40 ? '#4457D4' : '#D98422'}
                       strokeWidth="10"
                       strokeLinecap="round"
                       fill="none"
@@ -1152,11 +1169,11 @@ export const PatientPortalPage: React.FC = () => {
               <div className="h-32 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={activePatient.adherenceSeries} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DAE4E1" vertical={false} />
-                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#647C78' }} axisLine={false} tickLine={false} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#647C78' }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#BECECA', fontSize: 12 }} />
-                    <Bar dataKey="percent" name="Adherence %" fill="#237D74" radius={[6, 6, 0, 0]} maxBarSize={26} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E0E4F1" vertical={false} />
+                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#606891' }} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#606891' }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#C5CBE0', fontSize: 12 }} />
+                    <Bar dataKey="percent" name="Adherence %" fill="#4457D4" radius={[6, 6, 0, 0]} maxBarSize={26} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

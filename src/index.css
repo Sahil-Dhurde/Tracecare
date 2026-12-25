@@ -6,68 +6,110 @@
   html,
   body {
     font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    background-color: #f4f7f5;
-    color: #16282c;
+    background-color: #f4f5fb;
+    color: #181d36;
   }
 }
 
-/* Pleasant, airy botanical ambient canvas — calming mint, sky mist & warm linen */
+/* Luminous Twilight Pearl ambient canvas with layered aurora gradients */
 .tc-canvas-bg {
-  background-color: #f4f7f5;
+  position: relative;
+  background-color: #f4f5fb;
   background-image:
-    radial-gradient(at 0% 0%, rgba(136, 201, 193, 0.22) 0px, transparent 50%),
-    radial-gradient(at 100% 0%, rgba(186, 224, 240, 0.22) 0px, transparent 46%),
-    radial-gradient(at 92% 100%, rgba(249, 238, 219, 0.32) 0px, transparent 50%),
-    radial-gradient(at 8% 100%, rgba(216, 242, 228, 0.24) 0px, transparent 45%);
+    radial-gradient(at 4% 0%, rgba(110, 129, 225, 0.18) 0px, transparent 48%),
+    radial-gradient(at 96% 2%, rgba(169, 134, 245, 0.16) 0px, transparent 44%),
+    radial-gradient(at 92% 98%, rgba(114, 213, 179, 0.16) 0px, transparent 46%),
+    radial-gradient(at 6% 96%, rgba(249, 214, 165, 0.2) 0px, transparent 44%);
+}
+
+/* Drifting ambient aurora orbs for subtle depth */
+.tc-orb {
+  position: fixed;
+  border-radius: 9999px;
+  filter: blur(72px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.42;
+}
+.tc-orb-a {
+  top: -120px;
+  right: 8%;
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.34), rgba(139, 92, 246, 0.08) 70%);
+  animation: auraDrift 16s ease-in-out infinite;
+}
+.tc-orb-b {
+  bottom: -140px;
+  left: 18%;
+  width: 460px;
+  height: 460px;
+  background: radial-gradient(circle, rgba(34, 165, 126, 0.22), rgba(110, 129, 225, 0.08) 72%);
+  animation: auraDriftAlt 20s ease-in-out infinite;
 }
 
 @layer components {
-  /* Elevated 3D-feel healthcare SaaS card — soft, warm, welcoming */
+  /* Elevated glass-soft healthcare card */
   .tc-card {
-    background-color: #fdfefe;
-    @apply rounded-2xl border border-slate-200/80;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    @apply rounded-2xl border border-slate-200/85;
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.95) inset,
-      0 12px 28px -14px rgba(22, 40, 44, 0.1),
-      0 2px 6px -1px rgba(22, 40, 44, 0.035);
+      0 1px 0 rgba(255, 255, 255, 0.96) inset,
+      0 14px 32px -18px rgba(35, 45, 114, 0.16),
+      0 2px 8px -2px rgba(26, 33, 69, 0.04);
     transition:
-      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
       border-color 0.25s ease;
   }
 
   .tc-card-interactive:hover {
-    transform: translateY(-3px);
+    transform: translateY(-4px);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.95) inset,
-      0 18px 36px -14px rgba(22, 40, 44, 0.14),
-      0 6px 14px -4px rgba(35, 125, 116, 0.1);
-    border-color: rgba(86, 173, 163, 0.45);
+      0 1px 0 rgba(255, 255, 255, 1) inset,
+      0 22px 42px -16px rgba(54, 69, 181, 0.24),
+      0 6px 18px -6px rgba(68, 87, 212, 0.12);
+    border-color: rgba(110, 129, 225, 0.5);
   }
 
-  /* Tactile 3D Primary Button — calm eucalyptus teal */
+  /* Tactile 3D Primary Button with shimmer sheen */
   .tc-btn-primary {
+    position: relative;
+    overflow: hidden;
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-all focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(0, 0, 0, 0.05) 100%);
+    background-image: linear-gradient(135deg, #5367db 0%, #4457d4 55%, #5b4ed6 100%);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.28) inset,
-      0 3px 0 #1b524d,
-      0 8px 18px -6px rgba(35, 125, 116, 0.38);
+      0 1px 0 rgba(255, 255, 255, 0.32) inset,
+      0 3px 0 #2c3891,
+      0 10px 22px -6px rgba(68, 87, 212, 0.48);
+  }
+  .tc-btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-110%) skewX(-18deg);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .tc-btn-primary:hover:not(:disabled)::after {
+    transform: translateX(115%) skewX(-18deg);
   }
   .tc-btn-primary:hover:not(:disabled) {
     transform: translateY(-1.5px);
-    @apply bg-teal-500;
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.32) inset,
-      0 4px 0 #1b524d,
-      0 12px 22px -6px rgba(35, 125, 116, 0.42);
+      0 1px 0 rgba(255, 255, 255, 0.38) inset,
+      0 4px 0 #2c3891,
+      0 14px 26px -6px rgba(68, 87, 212, 0.56);
   }
   .tc-btn-primary:active:not(:disabled) {
     transform: translateY(1.5px);
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 0.2) inset,
-      0 1px 0 #1b524d,
-      0 4px 10px -4px rgba(35, 125, 116, 0.3);
+      0 1px 0 #2c3891,
+      0 4px 10px -4px rgba(68, 87, 212, 0.35);
   }
 
   /* Tactile 3D Secondary Button */
@@ -75,79 +117,118 @@
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-white border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-all hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 2px 0 #dae4e1,
-      0 4px 10px -4px rgba(22, 40, 44, 0.08);
+      0 2px 0 #e0e4f1,
+      0 5px 12px -5px rgba(26, 33, 69, 0.08);
   }
   .tc-btn-secondary:hover:not(:disabled) {
     transform: translateY(-1px);
+    border-color: rgba(152, 168, 236, 0.75);
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 3px 0 #bececa,
-      0 8px 14px -6px rgba(22, 40, 44, 0.11);
+      0 3px 0 #c5cbe0,
+      0 8px 16px -6px rgba(54, 69, 181, 0.14);
   }
   .tc-btn-secondary:active:not(:disabled) {
     transform: translateY(1px);
-    box-shadow: 0 1px 0 #dae4e1;
+    box-shadow: 0 1px 0 #e0e4f1;
   }
 
-  /* Tactile 3D Danger Button — muted terracotta rose */
+  /* Tactile 3D Danger Button — velvet coral berry */
   .tc-btn-danger {
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2;
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(0, 0, 0, 0.05) 100%);
+    background-image: linear-gradient(135deg, #cf4970 0%, #ba355b 100%);
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 0.25) inset,
-      0 3px 0 #8e343b,
-      0 8px 18px -6px rgba(172, 65, 73, 0.36);
+      0 3px 0 #802641,
+      0 8px 18px -6px rgba(186, 53, 91, 0.42);
   }
   .tc-btn-danger:hover:not(:disabled) {
     transform: translateY(-1.5px);
   }
   .tc-btn-danger:active:not(:disabled) {
     transform: translateY(1.5px);
-    box-shadow: 0 1px 0 #8e343b;
+    box-shadow: 0 1px 0 #802641;
   }
 
   .tc-input {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-shadow focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/10;
-    box-shadow: 0 1px 2px rgba(22, 40, 44, 0.03) inset;
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/15;
+    box-shadow: 0 1px 2px rgba(26, 33, 69, 0.03) inset;
   }
 
   /* Glossy 3D icon badge */
   .tc-icon-3d {
-    background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(0, 0, 0, 0.08) 100%);
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.28) 0%, rgba(0, 0, 0, 0.09) 100%);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.35) inset,
+      0 1px 0 rgba(255, 255, 255, 0.38) inset,
       0 -2px 0 rgba(0, 0, 0, 0.14) inset,
-      0 8px 18px -6px rgba(22, 40, 44, 0.25);
+      0 10px 20px -6px rgba(35, 45, 114, 0.3);
   }
 
-  /* Frosted serene clinical glass surface */
+  /* Frosted luminous glass surface */
   .tc-glass {
-    background: rgba(253, 254, 254, 0.84);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(218, 228, 225, 0.9);
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(224, 228, 241, 0.9);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.95) inset,
-      0 18px 42px -18px rgba(22, 40, 44, 0.12);
+      0 1px 0 rgba(255, 255, 255, 0.96) inset,
+      0 20px 48px -20px rgba(35, 45, 114, 0.16);
   }
 
-  /* Deep serene harbor-teal hero accent card */
+  /* Rich twilight indigo-violet hero deck */
   .tc-navy-card {
-    background: linear-gradient(135deg, #1b3b44 0%, #237d74 135%);
+    background: linear-gradient(135deg, #1b2248 0%, #3747b8 65%, #6152d6 125%);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.16) inset,
-      0 22px 48px -18px rgba(22, 40, 44, 0.38);
+      0 1px 0 rgba(255, 255, 255, 0.2) inset,
+      0 24px 52px -18px rgba(35, 45, 114, 0.45);
+  }
+
+  /* Subtle animated gradient border surface for featured cards */
+  .tc-glow-card {
+    position: relative;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(247, 248, 252, 0.94));
+    border: 1px solid rgba(152, 168, 236, 0.45);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 1) inset,
+      0 16px 36px -18px rgba(68, 87, 212, 0.28);
   }
 }
 
-/* Soft ambient animated orb behind hero */
+/* Pulse ring for live reminder bell & notification badges */
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(68, 87, 212, 0.48);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 8px rgba(68, 87, 212, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(68, 87, 212, 0);
+  }
+}
+
+.tc-pulse-ring {
+  animation: pulseRing 2.2s ease-out infinite;
+}
+
 @keyframes auraDrift {
   0%, 100% {
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(18px, -14px, 0) scale(1.06);
+    transform: translate3d(22px, -16px, 0) scale(1.07);
+  }
+}
+
+@keyframes auraDriftAlt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-20px, 14px, 0) scale(1.05);
   }
 }
 
@@ -248,9 +329,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #bececa;
+  background: #c5cbe0;
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #8da39e;
+  background: #8f97b8;
 }

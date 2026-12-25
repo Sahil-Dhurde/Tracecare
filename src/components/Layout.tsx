@@ -53,8 +53,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   return (
     <div className="flex h-screen w-full overflow-hidden tc-canvas-bg text-slate-900">
+      <div className="tc-orb tc-orb-a no-print" aria-hidden="true" />
+      <div className="tc-orb tc-orb-b no-print" aria-hidden="true" />
       {/* Desktop sidebar */}
-      <div className="hidden lg:flex h-full">
+      <div className="hidden lg:flex h-full relative z-10">
         <Sidebar />
       </div>
 
@@ -72,7 +74,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       )}
 
       {/* Main area */}
-      <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
+      <div className="relative z-10 flex flex-1 flex-col min-w-0 overflow-hidden">
         <TopBar
           onOpenMobileNav={() => setMobileOpen(true)}
           onOpenCommand={() => setCommandOpen(true)}

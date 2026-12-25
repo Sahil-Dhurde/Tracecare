@@ -10,6 +10,7 @@ import {
   LockKeyhole,
   MessageSquareText,
   Mic,
+  Pill,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -31,6 +32,9 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
     (c) => c.patientId === activePatient.id && c.status === 'Needs Doctor Verification'
   ).length;
   const pendingReminders = reminders.filter((r) => r.deliveryStatus !== 'Delivered (Simulated)').length;
+  const lowStockCount = activePatient.adherenceChecklist.filter(
+    (d) => typeof d.pillsRemaining === 'number' && d.pillsRemaining <= (d.refillThreshold ?? 7)
+  ).length;
 
   const clinicalNav: NavItem[] = [
     { to: '/doctor', label: 'Doctor Dashboard', icon: LayoutDashboard },
@@ -50,6 +54,13 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
 
   const careNav: NavItem[] = [
     { to: '/portal', label: 'Patient Portal', icon: UserRound },
+    {
+      to: '/adherence',
+      label: 'Medicine & Adherence',
+      icon: Pill,
+      badge: lowStockCount > 0 ? lowStockCount : undefined,
+      badgeTone: 'amber',
+    },
     {
       to: '/reminders',
       label: 'Follow-Up Reminders',
@@ -152,7 +163,7 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         </div>
         {currentRole === 'patient' ? (
           <>
-            {renderGroup('Patient Experience', [careNav[0], careNav[1], careNav[2], careNav[4]])}
+            {renderGroup('Patient Experience', [careNav[0], careNav[1], careNav[2], careNav[3], careNav[5]])}
             {renderGroup('Shared Views', [clinicalNav[1], clinicalNav[2]])}
           </>
         ) : (

@@ -82,10 +82,10 @@ export const DoctorDashboard: React.FC = () => {
       Completed: todayAppointments.filter((a) => a.status === 'Completed').length,
     };
     return [
-      { name: 'In Consult', value: counts['In Consult'], color: '#237D74' },
-      { name: 'Checked In', value: counts['Checked In'], color: '#2F9E70' },
-      { name: 'Scheduled', value: counts.Scheduled, color: '#647C78' },
-      { name: 'Completed', value: counts.Completed, color: '#162F38' },
+      { name: 'In Consult', value: counts['In Consult'], color: '#4457D4' },
+      { name: 'Checked In', value: counts['Checked In'], color: '#188F71' },
+      { name: 'Scheduled', value: counts.Scheduled, color: '#8F97B8' },
+      { name: 'Completed', value: counts.Completed, color: '#1A2145' },
     ];
   }, [todayAppointments]);
 
@@ -471,10 +471,10 @@ export const DoctorDashboard: React.FC = () => {
             <div className="h-36 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={queueChartData} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#DAE4E1" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#647C78' }} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#647C78' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#BECECA', fontSize: 12 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E0E4F1" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#606891' }} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#606891' }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#C5CBE0', fontSize: 12 }} />
                   <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={36}>
                     {queueChartData.map((entry, idx) => (
                       <Cell key={idx} fill={entry.color} />
