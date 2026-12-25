@@ -11,6 +11,7 @@ import {
   MessageSquareText,
   Mic,
   Pill,
+  ScanLine,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -27,11 +28,16 @@ interface NavItem {
 }
 
 export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
-  const { currentRole, conflicts, activePatient, patients, activePatientId, setActivePatientId, reminders } = useTraceCare();
+  const { currentRole, conflicts, activePatient, patients, activePatientId, setActivePatientId, reminders, scannedReports } = useTraceCare();
   const pendingConflicts = conflicts.filter(
     (c) => c.patientId === activePatient.id && c.status === 'Needs Doctor Verification'
   ).length;
   const pendingReminders = reminders.filter((r) => r.deliveryStatus !== 'Delivered (Simulated)').length;
+  const pendingScannerReviews = (scannedReports ?? []).filter(
+    (r) =>
+      r.reviewStatus === 'Pending Doctor Review' &&
+      (currentRole !== 'patient' || r.patientId === activePatient.id)
+  ).length;
   const lowStockCount = activePatient.adherenceChecklist.filter(
     (d) => typeof d.pillsRemaining === 'number' && d.pillsRemaining <= (d.refillThreshold ?? 7)
   ).length;
@@ -69,6 +75,13 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
       badgeTone: 'amber',
     },
     { to: '/progress', label: 'Health Progress', icon: TrendingUp },
+    {
+      to: '/scanner',
+      label: 'Report Scanner',
+      icon: ScanLine,
+      badge: pendingScannerReviews > 0 ? pendingScannerReviews : undefined,
+      badgeTone: 'teal',
+    },
     { to: '/admin', label: 'Admin & Audit', icon: ShieldCheck },
     { to: '/security', label: 'Security Center', icon: LockKeyhole },
   ];
@@ -86,10 +99,9 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
             to={item.to}
             onClick={onNavigate}
             className={({ isActive }) =>
-              `group flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150 ${
-                isActive
-                  ? 'bg-gradient-to-r from-teal-50 to-white text-teal-800 border border-teal-200/80 shadow-[0_4px_14px_-6px_rgba(13,148,136,0.35),0_1px_0_rgba(255,255,255,0.9)_inset] translate-x-0.5'
-                  : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 border border-transparent hover:translate-x-0.5'
+              `group flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150 ${isActive
+                ? 'bg-gradient-to-r from-teal-50 to-white text-teal-800 border border-teal-200/80 shadow-[0_4px_14px_-6px_rgba(13,148,136,0.35),0_1px_0_rgba(255,255,255,0.9)_inset] translate-x-0.5'
+                : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 border border-transparent hover:translate-x-0.5'
               }`
             }
           >
@@ -97,11 +109,10 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
               <>
                 <span className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-all ${
-                      isActive
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-all ${isActive
                         ? 'bg-teal-600 text-white tc-icon-3d'
                         : 'bg-slate-100 text-slate-500 group-hover:bg-white group-hover:text-teal-700 group-hover:shadow-sm'
-                    }`}
+                      }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
                   </span>
@@ -109,13 +120,12 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
                 </span>
                 {item.badge !== undefined && (
                   <span
-                    className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold shadow-sm ${
-                      item.badgeTone === 'rose'
+                    className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold shadow-sm ${item.badgeTone === 'rose'
                         ? 'bg-rose-500 text-white'
                         : item.badgeTone === 'amber'
-                        ? 'bg-amber-400 text-amber-950'
-                        : 'bg-teal-600 text-white'
-                    }`}
+                          ? 'bg-amber-400 text-amber-950'
+                          : 'bg-teal-600 text-white'
+                      }`}
                   >
                     {item.badge}
                   </span>
@@ -163,7 +173,7 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
         </div>
         {currentRole === 'patient' ? (
           <>
-            {renderGroup('Patient Experience', [careNav[0], careNav[1], careNav[2], careNav[3], careNav[5]])}
+            {renderGroup('Patient Experience', [careNav[0], careNav[4], careNav[1], careNav[2], careNav[3], careNav[6]])}
             {renderGroup('Shared Views', [clinicalNav[1], clinicalNav[2]])}
           </>
         ) : (
