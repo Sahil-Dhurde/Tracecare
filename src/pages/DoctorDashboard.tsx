@@ -229,7 +229,7 @@ export const DoctorDashboard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <TiltCard
           intensity={9}
-          className="tc-card p-5 cursor-pointer"
+          className="tc-card tc-card-interactive p-5 cursor-pointer"
           onClick={() => {
             setAptPatientId(activePatient.id);
             setShowBookApt(true);
@@ -249,7 +249,7 @@ export const DoctorDashboard: React.FC = () => {
 
         <TiltCard
           intensity={9}
-          className="tc-card p-5 cursor-pointer"
+          className="tc-card tc-card-interactive p-5 cursor-pointer"
           onClick={() => navigate('/soap')}
         >
           <div className="flex items-center justify-between">
@@ -266,7 +266,7 @@ export const DoctorDashboard: React.FC = () => {
 
         <TiltCard
           intensity={9}
-          className="tc-card p-5 cursor-pointer"
+          className="tc-card tc-card-interactive p-5 cursor-pointer"
           onClick={() => navigate('/safety')}
         >
           <div className="flex items-center justify-between">
@@ -283,7 +283,7 @@ export const DoctorDashboard: React.FC = () => {
 
         <TiltCard
           intensity={9}
-          className="tc-card p-5 cursor-pointer"
+          className="tc-card tc-card-interactive p-5 cursor-pointer"
           onClick={() => setShowNewPatient(true)}
         >
           <div className="flex items-center justify-between">
