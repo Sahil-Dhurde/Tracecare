@@ -1,0 +1,38 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: tracecare-pgvector
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tracecare
+      POSTGRES_PASSWORD: tracecare_dev
+      POSTGRES_DB: tracecare
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/sql/init_pgvector.sql:/docker-entrypoint-initdb.d/01_init_pgvector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracecare -d tracecare"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    container_name: tracecare-fastapi
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://tracecare:tracecare_dev@db:5432/tracecare
+      TRACECARE_JWT_SECRET: change-me-tracecare-dev-secret-2027
+      TRACECARE_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,https://tracecare-tau.vercel.app
+      DPDP_DELETE_RAW_AUDIO: "true"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:
