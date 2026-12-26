@@ -13,6 +13,7 @@ import {
   SEED_TIMELINE,
 } from '../data/seedData';
 import { SIMULATED_CONSULTATION_TRANSCRIPT } from '../data/transcripts';
+import { SEED_SCANNED_REPORTS } from '../data/seedScannedReports';
 import {
   AdherenceDose,
   Allergy,
@@ -29,6 +30,8 @@ import {
   Medication,
   MedicationConflict,
   PatientRecord,
+  ScannedMedicalReport,
+  ScannedReportReviewStatus,
   SecuritySettings,
   SessionInfo,
   SharedHistorySummary,
@@ -121,6 +124,7 @@ interface PersistedState {
   summaryGeneratedAt: Record<string, string>;
   confirmedAppointmentIds: string[];
   sharedHistorySummaries: SharedHistorySummary[];
+  scannedReports: ScannedMedicalReport[];
 }
 
 function nowLabel(): string {
@@ -183,6 +187,7 @@ function buildInitialState(): PersistedState {
     summaryGeneratedAt: { 'pat-aarav': '2026-12-20 10:40 AM', 'pat-meera': '2026-11-18 11:25 AM' },
     confirmedAppointmentIds: [],
     sharedHistorySummaries: [],
+    scannedReports: SEED_SCANNED_REPORTS,
   };
 }
 
@@ -222,6 +227,10 @@ interface TraceCareContextValue extends PersistedState {
   resetDemoData: () => void;
   addAuditLog: (action: string, module: string, details: string, severity?: AuditLogEntry['severity'], patientId?: string) => void;
   toggleConsent: (patientId: string, key: 'recordingConsent' | 'aiSummaryConsent' | 'reminderConsent' | 'crossDocSafetyConsent') => void;
+  purgeAudioBufferLog: (patientId: string, durationLabel: string) => void;
+  sendForecastReportToDoctor: (patientId: string) => void;
+  simulateReminderBounce: (reminderId: string) => void;
+  retryReminderDispatch: (reminderId: string) => void;
   toggleTranscriptBookmark: (lineId: string) => void;
   appendLiveTranscriptLine: (speaker: 'Doctor' | 'Patient', text: string, lang: LanguageCode, tag?: TranscriptLine['tag']) => void;
   saveTranscriptToRecord: (patientId: string, durationLabel: string) => void;
@@ -266,6 +275,9 @@ interface TraceCareContextValue extends PersistedState {
   touchSessionActivity: () => void;
   shareHistorySummary: (summary: Omit<SharedHistorySummary, 'id' | 'status' | 'createdAt'>) => SharedHistorySummary;
   markSharedSummaryReviewed: (summaryId: string) => void;
+  addScannedReport: (report: Omit<ScannedMedicalReport, 'id' | 'sourceDocumentId'>) => ScannedMedicalReport;
+  reviewScannedReport: (reportId: string, reviewStatus: ScannedReportReviewStatus, doctorNotes: string) => void;
+  deleteScannedReport: (reportId: string) => void;
 }
 
 const TraceCareContext = createContext<TraceCareContextValue | null>(null);
@@ -1241,6 +1253,138 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     showToast('Simulated delivery logged (no real SMS/email sent).', 'success');
   };
 
+  const simulateReminderBounce = (reminderId: string) => {
+    const ts = nowLabel();
+    setState((prev) => {
+      const target = prev.reminders.find((r) => r.id === reminderId);
+      if (!target) return prev;
+      const nextRetry = (target.retryCount ?? 0) + 1;
+      const reminders = prev.reminders.map((r) =>
+        r.id === reminderId
+          ? {
+              ...r,
+              deliveryStatus: 'Failed — Retry Needed' as const,
+              retryCount: nextRetry,
+              lastActionNote: `Simulated transient gateway bounce at ${ts} (attempt ${nextRetry}) — queued for safe retry.`,
+            }
+          : r
+      );
+      return {
+        ...prev,
+        reminders,
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Reminder Bounce Simulated',
+            'Follow-Up Reminders',
+            `Transient delivery failure simulated for "${target.title}" (retry queued).`,
+            'warning',
+            target.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Simulated delivery failure — Retry queued safely.', 'warning');
+  };
+
+  const retryReminderDispatch = (reminderId: string) => {
+    const ts = nowLabel();
+    setState((prev) => {
+      const target = prev.reminders.find((r) => r.id === reminderId);
+      if (!target) return prev;
+      const attempt = (target.retryCount ?? 1) + 1;
+      const reminders = prev.reminders.map((r) =>
+        r.id === reminderId
+          ? {
+              ...r,
+              deliveryStatus: 'Delivered (Simulated)' as const,
+              retryCount: attempt,
+              lastActionNote: `Retry #${attempt} succeeded at ${ts} via ${r.channel} (simulated — no external message sent).`,
+            }
+          : r
+      );
+      const newLog: DeliveryLog = {
+        id: `dlv-retry-${Date.now()}`,
+        reminderId: target.id,
+        patientName: target.patientName,
+        category: target.category,
+        channel: target.channel,
+        messagePreview: `[RETRY #${attempt}] ${target.title} — scheduled ${target.scheduledFor} (Simulated).`,
+        sentAt: ts,
+        status: 'Delivered (Simulated)',
+      };
+      return {
+        ...prev,
+        reminders,
+        deliveryLogs: [newLog, ...prev.deliveryLogs],
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Reminder Retry Succeeded',
+            'Follow-Up Reminders',
+            `Retry attempt #${attempt} delivered "${target.title}" (simulated).`,
+            'success',
+            target.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Reminder retry succeeded & logged.', 'success');
+  };
+
+  const purgeAudioBufferLog = (patientId: string, durationLabel: string) => {
+    setState((prev) => ({
+      ...prev,
+      auditLogs: [
+        makeAuditEntry(
+          prev,
+          'Raw Audio Purged (DPDP)',
+          'Consultation Memory',
+          `Temporary audio buffer (${durationLabel}) deleted immediately after text extraction — 0 audio files retained.`,
+          'success',
+          patientId
+        ),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast('DPDP privacy: raw audio buffer deleted after transcription.', 'success');
+  };
+
+  const sendForecastReportToDoctor = (patientId: string) => {
+    const ts = nowLabel();
+    setState((prev) => {
+      const target = prev.patients.find((p) => p.id === patientId);
+      const evt: TimelineEvent = {
+        id: `tl-fc-${Date.now()}`,
+        patientId,
+        date: '2026-12-20',
+        time: ts.split(' ').slice(1).join(' '),
+        type: 'lab',
+        title: 'Predicted vs Actual Health Forecast Sent to Doctor',
+        summary: 'Illustrative non-clinical adherence & glucose trajectory report shared for physician review (not validated for dosing).',
+        actor: 'TraceCare Progress Engine',
+      };
+      return {
+        ...prev,
+        timeline: [evt, ...prev.timeline],
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Forecast Report Shared with MD',
+            'Health Progress',
+            `Illustrative predicted-vs-actual summary attached for ${target?.primaryPhysician ?? 'attending doctor'}.`,
+            'info',
+            patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Illustrative forecast report sent to doctor timeline.', 'success');
+  };
+
   const createDraftReminder = (
     rem: Omit<FollowUpReminder, 'id' | 'doctorApproved' | 'patientConfirmed' | 'deliveryStatus' | 'lastActionNote'>
   ) => {
@@ -2095,6 +2239,130 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return {
         ...prev,
         sharedHistorySummaries: [saved, ...(prev.sharedHistorySummaries ?? [])],
+  const addScannedReport = (
+    report: Omit<ScannedMedicalReport, 'id' | 'sourceDocumentId'>
+  ): ScannedMedicalReport => {
+    const reportId = `scan-${Date.now()}`;
+    const docId = `doc-scan-${Date.now()}`;
+    const ts = formatCurrentTimestamp();
+    const saved: ScannedMedicalReport = {
+      ...report,
+      id: reportId,
+      sourceDocumentId: docId,
+    };
+
+    const flaggedTokens = saved.items
+      .filter((i) => i.flag === 'High' || i.flag === 'Low')
+      .map((i) => i.testName)
+      .slice(0, 8);
+
+    const newDoc: SourceDocument = {
+      id: docId,
+      patientId: saved.patientId,
+      title: `Scanned Report: ${saved.fileName}`,
+      type: 'Lab Report',
+      date: saved.reportDate || ts.split(' ')[0],
+      author: `${saved.uploadedBy} (${saved.extractionMethod})`,
+      facility: saved.labName || 'Uploaded Medical Report (Local Browser Scan)',
+      pages: saved.pagesProcessed || 1,
+      verified: false,
+      fullText: [
+        {
+          pageOrTime: 'p.1',
+          heading: 'Extracted Medical Report Text (Local Processing)',
+          content: saved.rawText || 'No readable text extracted from this file.',
+          highlightTokens: flaggedTokens.length > 0 ? flaggedTokens : undefined,
+        },
+      ],
+    };
+
+    const outOfRangeCount = saved.items.filter((i) => i.flag === 'High' || i.flag === 'Low').length;
+    const newEvent: TimelineEvent = {
+      id: `tl-scan-${Date.now()}`,
+      patientId: saved.patientId,
+      date: ts.split(' ')[0],
+      time: ts.split(' ').slice(1).join(' '),
+      type: 'upload',
+      title: `Medical Report Scanned: ${saved.fileName}`,
+      summary:
+        saved.items.length > 0
+          ? `${saved.items.length} test entries extracted (${outOfRangeCount} outside report range) via ${saved.extractionMethod}.`
+          : `Extraction status: ${saved.extractionStatus}. Manual review recommended.`,
+      actor: saved.uploadedBy,
+      sourceId: docId,
+      citationLabel: '[Scanned Report, p.1]',
+      highlightSnippet: flaggedTokens[0] ?? saved.items[0]?.testName,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      scannedReports: [saved, ...(prev.scannedReports ?? [])],
+      documents: [newDoc, ...prev.documents],
+      timeline: [newEvent, ...prev.timeline],
+      auditLogs: [
+        makeAuditEntry(
+          prev,
+          'Medical Report Scanned',
+          'Medical Report Scanner',
+          `Scanned "${saved.fileName}" (${saved.fileType}) via ${saved.extractionMethod} — ${saved.items.length} entries, status: ${saved.extractionStatus}.`,
+          outOfRangeCount > 0 ? 'warning' : 'success',
+          saved.patientId
+        ),
+        ...prev.auditLogs,
+      ],
+    }));
+
+    showToast(
+      saved.extractionStatus === 'failed'
+        ? 'Report saved, but text extraction was unsuccessful.'
+        : `Scanned "${saved.fileName}" and added to report history.`,
+      saved.extractionStatus === 'failed' ? 'warning' : 'success'
+    );
+    return saved;
+  };
+
+  const reviewScannedReport = (
+    reportId: string,
+    reviewStatus: ScannedReportReviewStatus,
+    doctorNotes: string
+  ) => {
+    const ts = formatCurrentTimestamp();
+    setState((prev) => {
+      const target = (prev.scannedReports ?? []).find((r) => r.id === reportId);
+      if (!target) return prev;
+      const reviewerName =
+        prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ??
+        prev.users.find((u) => u.role === 'doctor')?.name ??
+        'Attending Physician';
+
+      const updatedReports = (prev.scannedReports ?? []).map((r) =>
+        r.id === reportId
+          ? {
+              ...r,
+              reviewStatus,
+              reviewedBy: reviewerName,
+              reviewedAt: ts,
+              doctorNotes: doctorNotes.trim(),
+            }
+          : r
+      );
+
+      const evt: TimelineEvent = {
+        id: `tl-scan-rev-${Date.now()}`,
+        patientId: target.patientId,
+        date: ts.split(' ')[0],
+        time: ts.split(' ').slice(1).join(' '),
+        type: 'lab',
+        title: `Scanned Report ${reviewStatus}: ${target.fileName}`,
+        summary: doctorNotes.trim() || `Reviewed by ${reviewerName}.`,
+        actor: reviewerName,
+        sourceId: target.sourceDocumentId,
+        citationLabel: target.sourceDocumentId ? '[Scanned Report, p.1]' : undefined,
+      };
+
+      return {
+        ...prev,
+        scannedReports: updatedReports,
         timeline: [evt, ...prev.timeline],
         auditLogs: [
           makeAuditEntry(
@@ -2104,6 +2372,11 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             `Consented summary shared for ${saved.patientName} — awaiting doctor review.`,
             'success',
             saved.patientId
+            `Scanned Report ${reviewStatus}`,
+            'Medical Report Scanner',
+            `"${target.fileName}" marked ${reviewStatus} by ${reviewerName}.`,
+            reviewStatus === 'Needs Follow-Up' ? 'warning' : 'success',
+            target.patientId
           ),
           ...prev.auditLogs,
         ],
@@ -2136,6 +2409,23 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             'Ask My Health History',
             `Reviewed by ${reviewer} for ${target.patientName}.`,
             'success',
+    showToast(`Doctor review saved (${reviewStatus}).`, 'success');
+  };
+
+  const deleteScannedReport = (reportId: string) => {
+    setState((prev) => {
+      const target = (prev.scannedReports ?? []).find((r) => r.id === reportId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        scannedReports: (prev.scannedReports ?? []).filter((r) => r.id !== reportId),
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Scanned Report Deleted',
+            'Medical Report Scanner',
+            `Removed "${target.fileName}" from scanner history.`,
+            'warning',
             target.patientId
           ),
           ...prev.auditLogs,
@@ -2143,6 +2433,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
     });
     showToast('Marked shared summary as reviewed.', 'success');
+    showToast('Removed report from scanner history.', 'info');
   };
 
   return (
@@ -2163,6 +2454,10 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         resetDemoData,
         addAuditLog,
         toggleConsent,
+        purgeAudioBufferLog,
+        sendForecastReportToDoctor,
+        simulateReminderBounce,
+        retryReminderDispatch,
         toggleTranscriptBookmark,
         appendLiveTranscriptLine,
         saveTranscriptToRecord,
@@ -2207,6 +2502,9 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         touchSessionActivity,
         shareHistorySummary,
         markSharedSummaryReviewed,
+        addScannedReport,
+        reviewScannedReport,
+        deleteScannedReport,
       }}
     >
       {children}

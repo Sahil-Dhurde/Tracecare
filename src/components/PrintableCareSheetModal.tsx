@@ -23,6 +23,7 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
 }) => {
   const { activePatient, soapNotes, conflicts, currentUser, addAuditLog, showToast } = useTraceCare();
   const [copied, setCopied] = useState(false);
+  const [qrZoomed, setQrZoomed] = useState(false);
 
   const soap = soapNotes[activePatient.id];
   const isApproved = soap?.status === 'Approved';
@@ -40,10 +41,24 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
     [verificationPayload]
   );
 
+  const qrTextPayload = useMemo(() => {
+    const safeName = activePatient.name.slice(0, 26);
+    const status = isApproved ? 'Approved' : soap?.status ?? 'Draft';
+    return [
+      'TraceCare Care Sheet',
+      `Pt: ${safeName} (${activePatient.mrn})`,
+      `Status: ${status}`,
+      `Next: ${activePatient.nextVisitDate}`,
+      `Hash: ${verificationHash}`,
+    ].join('\n');
+  }, [activePatient.name, activePatient.mrn, activePatient.nextVisitDate, isApproved, soap?.status, verificationHash]);
+
   const qrMatrix = useMemo(
-    () => generateVerificationMatrix(verificationHash, 21),
-    [verificationHash]
+    () => generateVerificationMatrix(qrTextPayload),
+    [qrTextPayload]
   );
+  const quietZone = 4;
+  const qrSvgSize = qrMatrix.length + quietZone * 2;
 
   if (!open) return null;
 
@@ -77,7 +92,7 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl rounded-2xl border border-slate-200 bg-white shadow-[0_32px_90px_-20px_rgba(24,29,54,0.55)] overflow-hidden my-auto tc-fade-up tc-printable-sheet"
+        className="w-full max-w-4xl rounded-2xl border border-slate-200 bg-white shadow-[0_32px_90px_-20px_rgba(24,29,54,0.55)] overflow-hidden my-auto tc-modal-3d tc-printable-sheet"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Action Bar (hidden on print) */}
@@ -126,31 +141,51 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
               </div>
             </div>
 
-            {/* Inline Verification QR Matrix */}
+            {/* Scannable ISO/IEC 18004 Verification QR Code */}
             <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-              <svg
-                width={74}
-                height={74}
-                viewBox={`0 0 ${qrMatrix.length} ${qrMatrix.length}`}
-                className="rounded bg-white p-1 border border-slate-200 shrink-0"
-                role="img"
-                aria-label={`Verification QR matrix for ${verificationHash}`}
+              <button
+                type="button"
+                onClick={() => setQrZoomed(true)}
+                title="Click to enlarge QR code for easier scanning"
+                className="rounded-lg bg-white p-1 border border-slate-200 shrink-0 hover:ring-2 hover:ring-teal-500 transition-all cursor-zoom-in"
               >
-                {qrMatrix.map((row, r) =>
-                  row.map((on, c) =>
-                    on ? <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#1A2145" /> : null
-                  )
-                )}
-              </svg>
+                <svg
+                  width={96}
+                  height={96}
+                  viewBox={`0 0 ${qrSvgSize} ${qrSvgSize}`}
+                  shapeRendering="crispEdges"
+                  role="img"
+                  aria-label={`Scannable QR code for ${activePatient.name} care sheet verification`}
+                >
+                  <rect width={qrSvgSize} height={qrSvgSize} fill="#FFFFFF" />
+                  {qrMatrix.map((row, r) =>
+                    row.map((on, c) =>
+                      on ? (
+                        <rect
+                          key={`${r}-${c}`}
+                          x={c + quietZone}
+                          y={r + quietZone}
+                          width={1}
+                          height={1}
+                          fill="#000000"
+                        />
+                      ) : null
+                    )
+                  )}
+                </svg>
+              </button>
               <div className="space-y-0.5 text-left">
                 <p className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-teal-700">
-                  <ShieldCheck className="h-3 w-3" /> Verification Hash
+                  <ShieldCheck className="h-3 w-3" /> Scannable Verification QR
                 </p>
-                <p className="font-mono text-[10px] font-bold text-slate-800 break-all max-w-[130px]">
+                <p className="font-mono text-[10px] font-bold text-slate-800 break-all max-w-[138px]">
                   {verificationHash}
                 </p>
                 <p className="text-[10px] text-slate-500">
                   {isApproved ? 'Doctor Signed' : 'Draft Preview'} · v{soap?.version ?? 1}
+                </p>
+                <p className="text-[9px] text-teal-700 font-medium no-print">
+                  Click QR to enlarge
                 </p>
               </div>
             </div>
@@ -232,13 +267,12 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
                       <td className="px-3 py-2.5 text-slate-600">{med.frequency} · {med.route}</td>
                       <td className="px-3 py-2.5">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            med.status === 'Conflict'
-                              ? 'bg-rose-100 text-rose-800'
-                              : med.status === 'Verified'
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${med.status === 'Conflict'
+                            ? 'bg-rose-100 text-rose-800'
+                            : med.status === 'Verified'
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-teal-100 text-teal-800'
-                          }`}
+                            }`}
                         >
                           {med.status}
                         </span>
@@ -258,9 +292,8 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
                   Clinical Assessment &amp; Plan
                 </h3>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    isApproved ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                  }`}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${isApproved ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                    }`}
                 >
                   {isApproved && <CheckCircle2 className="h-3 w-3" />}
                   {isApproved ? 'Doctor Approved' : soap?.status ?? 'Draft'}
@@ -307,6 +340,62 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
           </div>
         </div>
       </div>
+
+      {qrZoomed && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm no-print"
+          onClick={(e) => {
+            e.stopPropagation();
+            setQrZoomed(false);
+          }}
+        >
+          <div
+            className="rounded-3xl bg-white p-6 shadow-2xl text-center space-y-4 max-w-sm w-full tc-modal-3d"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-extrabold text-navy-900">Scan Care Sheet QR</span>
+              <button
+                type="button"
+                onClick={() => setQrZoomed(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex justify-center rounded-2xl border border-slate-200 bg-white p-3">
+              <svg
+                width={260}
+                height={260}
+                viewBox={`0 0 ${qrSvgSize} ${qrSvgSize}`}
+                shapeRendering="crispEdges"
+              >
+                <rect width={qrSvgSize} height={qrSvgSize} fill="#FFFFFF" />
+                {qrMatrix.map((row, r) =>
+                  row.map((on, c) =>
+                    on ? (
+                      <rect
+                        key={`z-${r}-${c}`}
+                        x={c + quietZone}
+                        y={r + quietZone}
+                        width={1}
+                        height={1}
+                        fill="#000000"
+                      />
+                    ) : null
+                  )
+                )}
+              </svg>
+            </div>
+            <pre className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-left text-[11px] font-mono text-slate-700 whitespace-pre-wrap">
+              {qrTextPayload}
+            </pre>
+            <p className="text-[11px] text-slate-500">
+              Scan with iPhone Camera, Android Camera, or Google Lens
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

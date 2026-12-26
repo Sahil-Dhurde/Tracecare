@@ -22,7 +22,24 @@
     radial-gradient(at 6% 96%, rgba(249, 214, 165, 0.2) 0px, transparent 44%);
 }
 
-/* Drifting ambient aurora orbs for subtle depth */
+/* Subtle 3D perspective floor grid for spatial depth */
+.tc-depth-grid {
+  position: fixed;
+  inset: -10% -10% 0 -10%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.38;
+  background-image:
+    linear-gradient(rgba(68, 87, 212, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(68, 87, 212, 0.09) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(680px) rotateX(58deg) translateY(-10%) scale(1.4);
+  transform-origin: center top;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.12) 48%, transparent 78%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.12) 48%, transparent 78%);
+}
+
+/* Drifting ambient aurora orbs for subtle 3D depth */
 .tc-orb {
   position: fixed;
   border-radius: 9999px;
@@ -49,48 +66,56 @@
 }
 
 @layer components {
-  /* Elevated glass-soft healthcare card */
+  /* Elevated 3D spatial healthcare card with crisp top bevel & physical lip */
   .tc-card {
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    @apply rounded-2xl border border-slate-200/85;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(250, 251, 255, 0.92) 100%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    @apply rounded-2xl border border-slate-200/90;
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.96) inset,
-      0 14px 32px -18px rgba(35, 45, 114, 0.16),
-      0 2px 8px -2px rgba(26, 33, 69, 0.04);
+      0 1px 0 rgba(255, 255, 255, 1) inset,
+      0 -1px 0 rgba(197, 203, 224, 0.35) inset,
+      0 4px 0 -2px rgba(224, 228, 241, 0.65),
+      0 16px 34px -16px rgba(35, 45, 114, 0.2),
+      0 3px 10px -2px rgba(26, 33, 69, 0.06);
+    transform: translateZ(0);
     transition:
       transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
       box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
       border-color 0.25s ease;
   }
 
-  .tc-card-interactive:hover {
-    transform: translateY(-4px);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 22px 42px -16px rgba(54, 69, 181, 0.24),
-      0 6px 18px -6px rgba(68, 87, 212, 0.12);
-    border-color: rgba(110, 129, 225, 0.5);
+  .tc-card:hover {
+    border-color: rgba(152, 168, 236, 0.58);
   }
 
-  /* Tactile 3D Primary Button with shimmer sheen */
+  .tc-card-interactive:hover {
+    transform: translate3d(0, -5px, 0) scale(1.006);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 1) inset,
+      0 6px 0 -2px rgba(192, 203, 245, 0.65),
+      0 26px 48px -18px rgba(54, 69, 181, 0.28),
+      0 8px 20px -6px rgba(68, 87, 212, 0.14);
+    border-color: rgba(110, 129, 225, 0.65);
+  }
+
+  /* Tactile 3D Primary Button with shimmer sheen & physical bottom edge */
   .tc-btn-primary {
     position: relative;
     overflow: hidden;
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-all focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    background-image: linear-gradient(135deg, #5367db 0%, #4457d4 55%, #5b4ed6 100%);
+    background-image: linear-gradient(135deg, #586ce0 0%, #4457d4 52%, #6351dc 100%);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.32) inset,
-      0 3px 0 #2c3891,
-      0 10px 22px -6px rgba(68, 87, 212, 0.48);
+      0 1px 0 rgba(255, 255, 255, 0.36) inset,
+      0 4px 0 #2b378f,
+      0 12px 24px -6px rgba(68, 87, 212, 0.5);
   }
   .tc-btn-primary::after {
     content: '';
     position: absolute;
     inset: 0;
     transform: translateX(-110%) skewX(-18deg);
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
     transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
     pointer-events: none;
   }
@@ -98,17 +123,17 @@
     transform: translateX(115%) skewX(-18deg);
   }
   .tc-btn-primary:hover:not(:disabled) {
-    transform: translateY(-1.5px);
+    transform: translateY(-2px);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.38) inset,
-      0 4px 0 #2c3891,
-      0 14px 26px -6px rgba(68, 87, 212, 0.56);
+      0 1px 0 rgba(255, 255, 255, 0.4) inset,
+      0 6px 0 #2b378f,
+      0 18px 30px -8px rgba(68, 87, 212, 0.58);
   }
   .tc-btn-primary:active:not(:disabled) {
-    transform: translateY(1.5px);
+    transform: translateY(2px);
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 0.2) inset,
-      0 1px 0 #2c3891,
+      0 1px 0 #2b378f,
       0 4px 10px -4px rgba(68, 87, 212, 0.35);
   }
 
@@ -117,81 +142,135 @@
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-white border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-all hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 2px 0 #e0e4f1,
-      0 5px 12px -5px rgba(26, 33, 69, 0.08);
+      0 3px 0 #dce0f0,
+      0 7px 14px -5px rgba(26, 33, 69, 0.1);
   }
   .tc-btn-secondary:hover:not(:disabled) {
-    transform: translateY(-1px);
-    border-color: rgba(152, 168, 236, 0.75);
+    transform: translateY(-1.5px);
+    border-color: rgba(152, 168, 236, 0.8);
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 3px 0 #c5cbe0,
-      0 8px 16px -6px rgba(54, 69, 181, 0.14);
+      0 4px 0 #c5cbe0,
+      0 11px 18px -6px rgba(54, 69, 181, 0.16);
   }
   .tc-btn-secondary:active:not(:disabled) {
-    transform: translateY(1px);
+    transform: translateY(1.5px);
     box-shadow: 0 1px 0 #e0e4f1;
   }
 
   /* Tactile 3D Danger Button — velvet coral berry */
   .tc-btn-danger {
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2;
-    background-image: linear-gradient(135deg, #cf4970 0%, #ba355b 100%);
+    background-image: linear-gradient(135deg, #d65178 0%, #ba355b 100%);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.25) inset,
-      0 3px 0 #802641,
-      0 8px 18px -6px rgba(186, 53, 91, 0.42);
+      0 1px 0 rgba(255, 255, 255, 0.28) inset,
+      0 4px 0 #802641,
+      0 10px 20px -6px rgba(186, 53, 91, 0.44);
   }
   .tc-btn-danger:hover:not(:disabled) {
-    transform: translateY(-1.5px);
+    transform: translateY(-2px);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.3) inset,
+      0 6px 0 #802641,
+      0 14px 24px -6px rgba(186, 53, 91, 0.5);
   }
   .tc-btn-danger:active:not(:disabled) {
-    transform: translateY(1.5px);
+    transform: translateY(2px);
     box-shadow: 0 1px 0 #802641;
   }
 
   .tc-input {
     @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/15;
-    box-shadow: 0 1px 2px rgba(26, 33, 69, 0.03) inset;
+    box-shadow: 0 2px 4px rgba(26, 33, 69, 0.04) inset;
   }
 
-  /* Glossy 3D icon badge */
+  /* Glossy extruded 3D icon badge */
   .tc-icon-3d {
-    background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.28) 0%, rgba(0, 0, 0, 0.09) 100%);
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.04) 48%, rgba(0, 0, 0, 0.14) 100%);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.38) inset,
-      0 -2px 0 rgba(0, 0, 0, 0.14) inset,
-      0 10px 20px -6px rgba(35, 45, 114, 0.3);
+      0 1px 0 rgba(255, 255, 255, 0.46) inset,
+      0 -2.5px 0 rgba(0, 0, 0, 0.18) inset,
+      0 10px 22px -6px rgba(35, 45, 114, 0.36),
+      0 2px 4px rgba(24, 29, 54, 0.14);
+    transform: translateZ(14px);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  }
+  .group:hover .tc-icon-3d {
+    transform: translateZ(20px) translateY(-1px) scale(1.04);
+  }
+
+  /* Extruded 3D avatar tile */
+  .tc-avatar-3d {
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.24) 0%, rgba(0, 0, 0, 0.16) 100%);
+    box-shadow:
+      0 1.5px 0 rgba(255, 255, 255, 0.35) inset,
+      0 -3px 0 rgba(0, 0, 0, 0.22) inset,
+      0 12px 24px -8px rgba(24, 29, 54, 0.42);
+    transform: translateZ(16px);
   }
 
   /* Frosted luminous glass surface */
   .tc-glass {
-    background: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.82);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid rgba(224, 228, 241, 0.9);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.96) inset,
-      0 20px 48px -20px rgba(35, 45, 114, 0.16);
+      0 1px 0 rgba(255, 255, 255, 0.98) inset,
+      0 22px 50px -20px rgba(35, 45, 114, 0.2);
   }
 
-  /* Rich twilight indigo-violet hero deck */
+  /* Rich twilight indigo-violet 3D hero deck */
   .tc-navy-card {
-    background: linear-gradient(135deg, #1b2248 0%, #3747b8 65%, #6152d6 125%);
+    background: linear-gradient(135deg, #171e42 0%, #3647ba 62%, #6351dc 125%);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.2) inset,
-      0 24px 52px -18px rgba(35, 45, 114, 0.45);
+      0 1px 0 rgba(255, 255, 255, 0.26) inset,
+      0 -4px 0 rgba(16, 20, 40, 0.35) inset,
+      0 24px 52px -18px rgba(35, 45, 114, 0.52);
   }
 
-  /* Subtle animated gradient border surface for featured cards */
+  /* Featured 3D glowing card */
   .tc-glow-card {
     position: relative;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(247, 248, 252, 0.94));
-    border: 1px solid rgba(152, 168, 236, 0.45);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(245, 247, 253, 0.95));
+    border: 1px solid rgba(152, 168, 236, 0.5);
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 16px 36px -18px rgba(68, 87, 212, 0.28);
+      0 4px 0 -2px rgba(192, 203, 245, 0.55),
+      0 20px 42px -18px rgba(68, 87, 212, 0.3);
   }
+
+  /* Raised 3D active sidebar item */
+  .tc-nav-active-3d {
+    background: linear-gradient(180deg, #ffffff 0%, #eef1fd 100%);
+    border: 1px solid rgba(152, 168, 236, 0.65);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 1) inset,
+      0 3px 0 -1px rgba(192, 203, 245, 0.72),
+      0 10px 22px -10px rgba(68, 87, 212, 0.36);
+  }
+
+  /* Perspective container for 3D page transitions */
+  .tc-stage-3d {
+    perspective: 1400px;
+  }
+}
+
+/* 3D Modal entrance */
+@keyframes modalPop3d {
+  from {
+    opacity: 0;
+    transform: perspective(1100px) translateY(18px) rotateX(8deg) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1100px) translateY(0) rotateX(0deg) scale(1);
+  }
+}
+
+.tc-modal-3d {
+  animation: modalPop3d 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center top;
 }
 
 /* Pulse ring for live reminder bell & notification badges */
@@ -280,14 +359,15 @@
   animation: floatAlt 6.5s ease-in-out infinite;
 }
 
+/* 3D page entry animation */
 @keyframes fadeUp {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: perspective(1200px) translateY(12px) rotateX(2deg);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: perspective(1200px) translateY(0) rotateX(0deg);
   }
 }
 
@@ -308,6 +388,25 @@
 .waveform-bar {
   transform-origin: center;
   animation: wavePulse 0.95s ease-in-out infinite;
+}
+
+/* Respect accessibility motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .tc-orb-a,
+  .tc-orb-b,
+  .tc-aura,
+  .tc-float-slow,
+  .tc-float-alt,
+  .tc-pulse-ring,
+  .tc-fade-up,
+  .tc-modal-3d {
+    animation: none !important;
+  }
+  .tc-card:hover,
+  .tc-card-interactive:hover,
+  .tc-iso-stack {
+    transform: none !important;
+  }
 }
 
 /* Print styles for Clinical Summary & Branded Prescription Care Sheet PDF */
@@ -345,6 +444,8 @@
     border-radius: 0 !important;
     box-shadow: none !important;
     margin: 0 !important;
+    animation: none !important;
+    transform: none !important;
   }
   .tc-printable-sheet .no-print,
   .tc-printable-sheet .no-print * {

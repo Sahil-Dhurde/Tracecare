@@ -283,7 +283,13 @@ export interface FollowUpReminder {
   doctorApprovedAt?: string;
   patientConfirmed: boolean;
   patientConfirmedAt?: string;
-  deliveryStatus: 'Awaiting Approvals' | 'Ready to Queue' | 'Queued (Simulated)' | 'Delivered (Simulated)';
+  deliveryStatus:
+    | 'Awaiting Approvals'
+    | 'Ready to Queue'
+    | 'Queued (Simulated)'
+    | 'Failed — Retry Needed'
+    | 'Delivered (Simulated)';
+  retryCount?: number;
   lastActionNote: string;
 }
 
@@ -305,6 +311,7 @@ export interface ConsentState {
   aiSummaryConsent: boolean;
   reminderConsent: boolean;
   crossDocSafetyConsent: boolean;
+  autoDeleteAudioAfterTranscribe?: boolean;
   updatedAt: string;
   method: string;
 }
@@ -407,6 +414,10 @@ export interface HistoryTimelineEntry {
 
 export interface HistoryMetricPoint {
   key: string;
+export type ScannedLabFlag = 'Low' | 'High' | 'Normal' | 'Unverified';
+
+export interface ExtractedLabItem {
+  id: string;
   testName: string;
   value: string;
   numericValue?: number;
@@ -494,4 +505,45 @@ export interface SharedHistorySummary {
   status: 'Pending Doctor Review' | 'Reviewed';
   reviewedBy?: string;
   reviewedAt?: string;
+  flag: ScannedLabFlag;
+  simpleExplanation?: string;
+  rawLine: string;
+}
+
+export type ScannedReportExtractionStatus = 'complete' | 'partial' | 'failed';
+
+export type ScannedReportReviewStatus =
+  | 'Pending Doctor Review'
+  | 'Reviewed & Verified'
+  | 'Needs Follow-Up';
+
+export interface ScannedMedicalReport {
+  id: string;
+  patientId: string;
+  patientName: string;
+  fileName: string;
+  fileType: 'PDF' | 'JPG' | 'PNG';
+  fileSizeKb: number;
+  extractionMethod:
+    | 'PDF.js Text Layer'
+    | 'PDF.js + Tesseract OCR'
+    | 'Tesseract.js OCR'
+    | 'Sample Demo Data';
+  extractionStatus: ScannedReportExtractionStatus;
+  extractionNote?: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  reportDate?: string;
+  labName?: string;
+  pagesProcessed: number;
+  ocrConfidence?: number;
+  rawText: string;
+  items: ExtractedLabItem[];
+  summaryLines: string[];
+  reviewStatus: ScannedReportReviewStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  doctorNotes?: string;
+  sourceDocumentId?: string;
+  isSampleDemo?: boolean;
 }

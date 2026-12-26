@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
@@ -16,7 +17,10 @@ import { HealthProgressPage } from './pages/HealthProgressPage';
 import { MedicineTrackerPage } from './pages/MedicineTrackerPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { SecurityCenterPage } from './pages/SecurityCenterPage';
+
+// New feature imports
 import { AskHealthHistoryPage } from './pages/AskHealthHistoryPage';
+import { MedicalReportScannerPage } from './pages/MedicalReportScannerPage';
 import { RoleGuard } from './components/RoleGuard';
 
 const App: React.FC = () => {
@@ -43,66 +47,118 @@ const App: React.FC = () => {
                 path="/"
                 element={
                   <Navigate
-                    to={currentRole === 'patient' ? '/portal' : currentRole === 'admin' ? '/admin' : '/doctor'}
+                    to={
+                      currentRole === 'patient'
+                        ? '/portal'
+                        : currentRole === 'admin'
+                        ? '/admin'
+                        : '/doctor'
+                    }
                     replace
                   />
                 }
               />
+
               <Route
                 path="/doctor"
                 element={
-                  <RoleGuard allowedRoles={['doctor', 'admin']} featureName="Doctor Dashboard">
+                  <RoleGuard
+                    allowedRoles={['doctor', 'admin']}
+                    featureName="Doctor Dashboard"
+                  >
                     <DoctorDashboard />
                   </RoleGuard>
                 }
               />
-              <Route path="/records" element={<Navigate to={`/patients/${activePatientId}`} replace />} />
+
+              <Route
+                path="/records"
+                element={<Navigate to={`/patients/${activePatientId}`} replace />}
+              />
+
               <Route path="/patients/:id" element={<PatientRecordPage />} />
               <Route path="/summary" element={<AiSummaryPage />} />
+
               <Route
                 path="/consultation"
                 element={
-                  <RoleGuard allowedRoles={['doctor', 'admin']} featureName="Consultation Memory">
+                  <RoleGuard
+                    allowedRoles={['doctor', 'admin']}
+                    featureName="Consultation Memory"
+                  >
                     <ConsultationMemoryPage />
                   </RoleGuard>
                 }
               />
+
               <Route
                 path="/soap"
                 element={
-                  <RoleGuard allowedRoles={['doctor', 'admin']} featureName="SOAP Notes & Sign-Off">
+                  <RoleGuard
+                    allowedRoles={['doctor', 'admin']}
+                    featureName="SOAP Notes & Sign-Off"
+                  >
                     <SoapNotesPage />
                   </RoleGuard>
                 }
               />
+
               <Route path="/ask" element={<AskRecordPage />} />
+
               <Route
                 path="/safety"
                 element={
-                  <RoleGuard allowedRoles={['doctor', 'admin']} featureName="Safety & Conflict Verification">
+                  <RoleGuard
+                    allowedRoles={['doctor', 'admin']}
+                    featureName="Safety & Conflict Verification"
+                  >
                     <SafetyConflictsPage />
                   </RoleGuard>
                 }
               />
+
               <Route path="/portal" element={<PatientPortalPage />} />
               <Route path="/adherence" element={<MedicineTrackerPage />} />
               <Route path="/reminders" element={<FollowUpRemindersPage />} />
               <Route path="/progress" element={<HealthProgressPage />} />
-              <Route path="/health-history" element={<AskHealthHistoryPage />} />
+
+              {/* Ask Health History Feature */}
+              <Route
+                path="/health-history"
+                element={<AskHealthHistoryPage />}
+              />
+
+              {/* AI Medical Report Scanner Feature */}
+              <Route
+                path="/scanner"
+                element={<MedicalReportScannerPage />}
+              />
+
               <Route
                 path="/admin"
                 element={
-                  <RoleGuard allowedRoles={['admin', 'doctor']} featureName="Admin & Audit Dashboard">
+                  <RoleGuard
+                    allowedRoles={['admin', 'doctor']}
+                    featureName="Admin & Audit Dashboard"
+                  >
                     <AdminDashboardPage />
                   </RoleGuard>
                 }
               />
+
               <Route path="/security" element={<SecurityCenterPage />} />
+
               <Route
                 path="*"
                 element={
                   <Navigate
-                    to={currentRole === 'patient' ? '/portal' : currentRole === 'admin' ? '/admin' : '/doctor'}
+                    to={
+                      currentRole === 'patient'
+                        ? '/portal'
+                        : currentRole === 'admin'
+                        ? '/admin'
+                        : '/doctor'
+                    }
                     replace
                   />
                 }

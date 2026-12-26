@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Database,
   Loader2,
   MessageSquareText,
   Send,
@@ -12,6 +13,7 @@ import { useTraceCare } from '../context/TraceCareContext';
 import { PatientBanner } from '../components/PatientBanner';
 import { CitationBadge } from '../components/CitationBadge';
 import { ChatMessage, CitationRef } from '../types';
+import { RagRetrievalTrace, retrievePatientScopedChunks } from '../utils/ragRetriever';
 
 const SUGGESTED_QUESTIONS = [
   'Are there any medication conflicts found across documents?',
@@ -22,9 +24,10 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 export const AskRecordPage: React.FC = () => {
-  const { activePatient, conflicts, addAuditLog } = useTraceCare();
+  const { activePatient, documents, conflicts, addAuditLog } = useTraceCare();
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
+  const [ragTrace, setRagTrace] = useState<RagRetrievalTrace | null>(null);
 
   const buildWelcome = (): ChatMessage => ({
     id: `msg-welcome-${activePatient.id}`,
@@ -44,6 +47,7 @@ export const AskRecordPage: React.FC = () => {
     setMessages([buildWelcome()]);
     setInput('');
     setThinking(false);
+    setRagTrace(null);
     return () => {
       if (replyTimerRef.current) window.clearTimeout(replyTimerRef.current);
     };
@@ -182,6 +186,8 @@ export const AskRecordPage: React.FC = () => {
     setThinking(true);
 
     replyTimerRef.current = window.setTimeout(() => {
+      const trace = retrievePatientScopedChunks(trimmed, activePatient.id, activePatient.mrn, documents, 3);
+      setRagTrace(trace);
       const answer = resolveAnswer(trimmed);
       const botMsg: ChatMessage = {
         id: `a-${Date.now()}`,
@@ -249,6 +255,50 @@ export const AskRecordPage: React.FC = () => {
             <p className="text-xs leading-relaxed text-slate-600">
               Switch the Active Patient in the top bar anytime — answers and citations dynamically re-scope to that patient’s synthetic documents. Missing data triggers an amber refusal card.
             </p>
+          </div>
+
+          {/* Patient-Scoped ID-Filtered RAG Trace */}
+          <div className="tc-card p-4 space-y-2.5 border-teal-200/80">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-800">
+                <Database className="h-3.5 w-3.5 text-teal-600" />
+                ID-Filtered RAG Trace (pgvector sim)
+              </span>
+              <span className="rounded bg-teal-50 border border-teal-200 px-1.5 py-0.5 text-[10px] font-bold text-teal-800">
+                {activePatient.mrn}
+              </span>
+            </div>
+            {ragTrace ? (
+              <div className="space-y-2 text-[11px]">
+                <pre className="rounded-lg bg-navy-900 p-2 text-[9.5px] font-mono text-emerald-200 overflow-x-auto whitespace-pre-wrap">
+                  {ragTrace.sqlFilter}
+                </pre>
+                <p className="text-slate-600">
+                  Searched <strong>{ragTrace.scopedDocCount}</strong> of {ragTrace.totalCorpusDocs} total clinic docs (strictly isolated to active patient ID).
+                </p>
+                {ragTrace.chunks.length === 0 ? (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-amber-900">
+                    0 matching chunks above threshold — insufficient evidence guardrail triggered.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {ragTrace.chunks.map((ch, idx) => (
+                      <div key={idx} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900 truncate">{ch.docTitle}</span>
+                          <span className="font-mono text-[10px] font-bold text-teal-700 shrink-0">{ch.score}%</span>
+                        </div>
+                        <CitationBadge citation={ch.citation} compact />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500">
+                Ask any question to inspect the live patient-scoped retrieval filter and cosine-match chunk scores.
+              </p>
+            )}
           </div>
         </div>
 

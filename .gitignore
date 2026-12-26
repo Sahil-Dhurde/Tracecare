@@ -23,3 +23,12 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Python Backend artifacts
+backend/.venv/
+backend/__pycache__/
+backend/app/__pycache__/
+backend/app/services/__pycache__/
+backend/*.db
+backend/*.sqlite3
+*.pyc

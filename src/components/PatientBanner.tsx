@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCircle2, ShieldAlert, Calendar, UserCheck } from 'lucide-react';
 import { useTraceCare } from '../context/TraceCareContext';
 import { StatusBadge } from './StatusBadge';
+import { TiltCard } from './TiltCard';
 
 export const PatientBanner: React.FC<{ actions?: React.ReactNode }> = ({ actions }) => {
   const { activePatient, conflicts, consents } = useTraceCare();
@@ -11,9 +12,13 @@ export const PatientBanner: React.FC<{ actions?: React.ReactNode }> = ({ actions
   const consent = consents[activePatient.id];
 
   return (
-    <div className="tc-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+    <TiltCard
+      intensity={2.4}
+      lift={4}
+      className="tc-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-4"
+    >
       <div className="flex items-center gap-3.5 min-w-0">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-sm font-bold text-white">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-sm font-bold text-white tc-avatar-3d">
           {activePatient.avatarInitials}
         </div>
         <div className="min-w-0">
@@ -69,6 +74,6 @@ export const PatientBanner: React.FC<{ actions?: React.ReactNode }> = ({ actions
           </span>
         )}
       </div>
-    </div>
+    </TiltCard>
   );
 };
