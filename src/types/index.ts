@@ -391,3 +391,55 @@ export interface AuthResult {
   lockedUntil?: number | null;
   remainingAttempts?: number;
 }
+
+export type ScannedLabFlag = 'Low' | 'High' | 'Normal' | 'Unverified';
+
+export interface ExtractedLabItem {
+  id: string;
+  testName: string;
+  value: string;
+  numericValue?: number;
+  unit?: string;
+  referenceRange?: string;
+  flag: ScannedLabFlag;
+  simpleExplanation?: string;
+  rawLine: string;
+}
+
+export type ScannedReportExtractionStatus = 'complete' | 'partial' | 'failed';
+
+export type ScannedReportReviewStatus =
+  | 'Pending Doctor Review'
+  | 'Reviewed & Verified'
+  | 'Needs Follow-Up';
+
+export interface ScannedMedicalReport {
+  id: string;
+  patientId: string;
+  patientName: string;
+  fileName: string;
+  fileType: 'PDF' | 'JPG' | 'PNG';
+  fileSizeKb: number;
+  extractionMethod:
+    | 'PDF.js Text Layer'
+    | 'PDF.js + Tesseract OCR'
+    | 'Tesseract.js OCR'
+    | 'Sample Demo Data';
+  extractionStatus: ScannedReportExtractionStatus;
+  extractionNote?: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  reportDate?: string;
+  labName?: string;
+  pagesProcessed: number;
+  ocrConfidence?: number;
+  rawText: string;
+  items: ExtractedLabItem[];
+  summaryLines: string[];
+  reviewStatus: ScannedReportReviewStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  doctorNotes?: string;
+  sourceDocumentId?: string;
+  isSampleDemo?: boolean;
+}

@@ -13,6 +13,7 @@ import {
   SEED_TIMELINE,
 } from '../data/seedData';
 import { SIMULATED_CONSULTATION_TRANSCRIPT } from '../data/transcripts';
+import { SEED_SCANNED_REPORTS } from '../data/seedScannedReports';
 import {
   AdherenceDose,
   Allergy,
@@ -29,6 +30,8 @@ import {
   Medication,
   MedicationConflict,
   PatientRecord,
+  ScannedMedicalReport,
+  ScannedReportReviewStatus,
   SecuritySettings,
   SessionInfo,
   SoapNote,
@@ -119,6 +122,7 @@ interface PersistedState {
   loginHistory: LoginHistoryEntry[];
   summaryGeneratedAt: Record<string, string>;
   confirmedAppointmentIds: string[];
+  scannedReports: ScannedMedicalReport[];
 }
 
 function nowLabel(): string {
@@ -180,6 +184,7 @@ function buildInitialState(): PersistedState {
     ],
     summaryGeneratedAt: { 'pat-aarav': '2026-12-20 10:40 AM', 'pat-meera': '2026-11-18 11:25 AM' },
     confirmedAppointmentIds: [],
+    scannedReports: SEED_SCANNED_REPORTS,
   };
 }
 
@@ -265,6 +270,9 @@ interface TraceCareContextValue extends PersistedState {
   lockSession: (reason?: string) => void;
   unlockSession: (password: string) => Promise<{ ok: boolean; error?: string }>;
   touchSessionActivity: () => void;
+  addScannedReport: (report: Omit<ScannedMedicalReport, 'id' | 'sourceDocumentId'>) => ScannedMedicalReport;
+  reviewScannedReport: (reportId: string, reviewStatus: ScannedReportReviewStatus, doctorNotes: string) => void;
+  deleteScannedReport: (reportId: string) => void;
 }
 
 const TraceCareContext = createContext<TraceCareContextValue | null>(null);
@@ -2202,6 +2210,170 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   };
 
+  const addScannedReport = (
+    report: Omit<ScannedMedicalReport, 'id' | 'sourceDocumentId'>
+  ): ScannedMedicalReport => {
+    const reportId = `scan-${Date.now()}`;
+    const docId = `doc-scan-${Date.now()}`;
+    const ts = formatCurrentTimestamp();
+    const saved: ScannedMedicalReport = {
+      ...report,
+      id: reportId,
+      sourceDocumentId: docId,
+    };
+
+    const flaggedTokens = saved.items
+      .filter((i) => i.flag === 'High' || i.flag === 'Low')
+      .map((i) => i.testName)
+      .slice(0, 8);
+
+    const newDoc: SourceDocument = {
+      id: docId,
+      patientId: saved.patientId,
+      title: `Scanned Report: ${saved.fileName}`,
+      type: 'Lab Report',
+      date: saved.reportDate || ts.split(' ')[0],
+      author: `${saved.uploadedBy} (${saved.extractionMethod})`,
+      facility: saved.labName || 'Uploaded Medical Report (Local Browser Scan)',
+      pages: saved.pagesProcessed || 1,
+      verified: false,
+      fullText: [
+        {
+          pageOrTime: 'p.1',
+          heading: 'Extracted Medical Report Text (Local Processing)',
+          content: saved.rawText || 'No readable text extracted from this file.',
+          highlightTokens: flaggedTokens.length > 0 ? flaggedTokens : undefined,
+        },
+      ],
+    };
+
+    const outOfRangeCount = saved.items.filter((i) => i.flag === 'High' || i.flag === 'Low').length;
+    const newEvent: TimelineEvent = {
+      id: `tl-scan-${Date.now()}`,
+      patientId: saved.patientId,
+      date: ts.split(' ')[0],
+      time: ts.split(' ').slice(1).join(' '),
+      type: 'upload',
+      title: `Medical Report Scanned: ${saved.fileName}`,
+      summary:
+        saved.items.length > 0
+          ? `${saved.items.length} test entries extracted (${outOfRangeCount} outside report range) via ${saved.extractionMethod}.`
+          : `Extraction status: ${saved.extractionStatus}. Manual review recommended.`,
+      actor: saved.uploadedBy,
+      sourceId: docId,
+      citationLabel: '[Scanned Report, p.1]',
+      highlightSnippet: flaggedTokens[0] ?? saved.items[0]?.testName,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      scannedReports: [saved, ...(prev.scannedReports ?? [])],
+      documents: [newDoc, ...prev.documents],
+      timeline: [newEvent, ...prev.timeline],
+      auditLogs: [
+        makeAuditEntry(
+          prev,
+          'Medical Report Scanned',
+          'Medical Report Scanner',
+          `Scanned "${saved.fileName}" (${saved.fileType}) via ${saved.extractionMethod} — ${saved.items.length} entries, status: ${saved.extractionStatus}.`,
+          outOfRangeCount > 0 ? 'warning' : 'success',
+          saved.patientId
+        ),
+        ...prev.auditLogs,
+      ],
+    }));
+
+    showToast(
+      saved.extractionStatus === 'failed'
+        ? 'Report saved, but text extraction was unsuccessful.'
+        : `Scanned "${saved.fileName}" and added to report history.`,
+      saved.extractionStatus === 'failed' ? 'warning' : 'success'
+    );
+    return saved;
+  };
+
+  const reviewScannedReport = (
+    reportId: string,
+    reviewStatus: ScannedReportReviewStatus,
+    doctorNotes: string
+  ) => {
+    const ts = formatCurrentTimestamp();
+    setState((prev) => {
+      const target = (prev.scannedReports ?? []).find((r) => r.id === reportId);
+      if (!target) return prev;
+      const reviewerName =
+        prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ??
+        prev.users.find((u) => u.role === 'doctor')?.name ??
+        'Attending Physician';
+
+      const updatedReports = (prev.scannedReports ?? []).map((r) =>
+        r.id === reportId
+          ? {
+              ...r,
+              reviewStatus,
+              reviewedBy: reviewerName,
+              reviewedAt: ts,
+              doctorNotes: doctorNotes.trim(),
+            }
+          : r
+      );
+
+      const evt: TimelineEvent = {
+        id: `tl-scan-rev-${Date.now()}`,
+        patientId: target.patientId,
+        date: ts.split(' ')[0],
+        time: ts.split(' ').slice(1).join(' '),
+        type: 'lab',
+        title: `Scanned Report ${reviewStatus}: ${target.fileName}`,
+        summary: doctorNotes.trim() || `Reviewed by ${reviewerName}.`,
+        actor: reviewerName,
+        sourceId: target.sourceDocumentId,
+        citationLabel: target.sourceDocumentId ? '[Scanned Report, p.1]' : undefined,
+      };
+
+      return {
+        ...prev,
+        scannedReports: updatedReports,
+        timeline: [evt, ...prev.timeline],
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            `Scanned Report ${reviewStatus}`,
+            'Medical Report Scanner',
+            `"${target.fileName}" marked ${reviewStatus} by ${reviewerName}.`,
+            reviewStatus === 'Needs Follow-Up' ? 'warning' : 'success',
+            target.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast(`Doctor review saved (${reviewStatus}).`, 'success');
+  };
+
+  const deleteScannedReport = (reportId: string) => {
+    setState((prev) => {
+      const target = (prev.scannedReports ?? []).find((r) => r.id === reportId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        scannedReports: (prev.scannedReports ?? []).filter((r) => r.id !== reportId),
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Scanned Report Deleted',
+            'Medical Report Scanner',
+            `Removed "${target.fileName}" from scanner history.`,
+            'warning',
+            target.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Removed report from scanner history.', 'info');
+  };
+
   return (
     <TraceCareContext.Provider
       value={{
@@ -2266,6 +2438,9 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         lockSession,
         unlockSession,
         touchSessionActivity,
+        addScannedReport,
+        reviewScannedReport,
+        deleteScannedReport,
       }}
     >
       {children}
