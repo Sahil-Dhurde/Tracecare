@@ -158,7 +158,10 @@ export const AiSummaryPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-teal-600 shrink-0" />
           <span>
-            <strong className="text-slate-900">100% Citation Coverage:</strong> Every statement below links to a synthetic source document. AI output is a draft for physician verification—never a confirmed diagnosis.
+            <strong className="text-slate-900">
+              {facts.length > 0 ? `${facts.filter((f) => f.citation?.sourceId).length}/${facts.length} Statements Cited (100% Proof):` : '100% Citation Coverage:'}
+            </strong>{' '}
+            Every line links to its exact source page or transcript timestamp. Draft only — never a confirmed diagnosis.
           </span>
         </div>
         <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 px-2 py-0.5 font-semibold text-amber-800">

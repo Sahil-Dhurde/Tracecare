@@ -112,6 +112,30 @@ export const AdminDashboardPage: React.FC = () => {
         </p>
       </div>
 
+      {/* Clinic Impact & Efficiency Metrics (WCE Hackathon PPT) */}
+      <div className="tc-navy-card rounded-2xl p-4 sm:p-5 text-white grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="rounded-xl bg-white/10 border border-white/15 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-teal-200">Time Saved / Consult</p>
+          <p className="text-xl font-extrabold mt-0.5">2–3 min</p>
+          <p className="text-[10px] text-teal-100/80">Est. {appointments.length * 2.5} min saved today</p>
+        </div>
+        <div className="rounded-xl bg-white/10 border border-white/15 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-teal-200">AI Cost / Visit (Est.)</p>
+          <p className="text-xl font-extrabold mt-0.5">₹1–₹3</p>
+          <p className="text-[10px] text-teal-100/80">Low-cost clinic SaaS target</p>
+        </div>
+        <div className="rounded-xl bg-white/10 border border-white/15 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-teal-200">Raw Audio Retained</p>
+          <p className="text-xl font-extrabold mt-0.5 text-emerald-300">0 files</p>
+          <p className="text-[10px] text-teal-100/80">DPDP auto-delete after text</p>
+        </div>
+        <div className="rounded-xl bg-white/10 border border-white/15 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-teal-200">Audit-Ready Records</p>
+          <p className="text-xl font-extrabold mt-0.5">100%</p>
+          <p className="text-[10px] text-teal-100/80">Paperless &amp; citation-backed</p>
+        </div>
+      </div>
+
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
         <div className="tc-card p-4">

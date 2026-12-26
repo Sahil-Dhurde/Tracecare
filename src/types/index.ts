@@ -283,7 +283,13 @@ export interface FollowUpReminder {
   doctorApprovedAt?: string;
   patientConfirmed: boolean;
   patientConfirmedAt?: string;
-  deliveryStatus: 'Awaiting Approvals' | 'Ready to Queue' | 'Queued (Simulated)' | 'Delivered (Simulated)';
+  deliveryStatus:
+    | 'Awaiting Approvals'
+    | 'Ready to Queue'
+    | 'Queued (Simulated)'
+    | 'Failed — Retry Needed'
+    | 'Delivered (Simulated)';
+  retryCount?: number;
   lastActionNote: string;
 }
 
@@ -305,6 +311,7 @@ export interface ConsentState {
   aiSummaryConsent: boolean;
   reminderConsent: boolean;
   crossDocSafetyConsent: boolean;
+  autoDeleteAudioAfterTranscribe?: boolean;
   updatedAt: string;
   method: string;
 }

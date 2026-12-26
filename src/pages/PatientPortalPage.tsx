@@ -16,6 +16,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  FileScan,
   FileText,
   Languages,
   Mic,
@@ -41,6 +42,7 @@ import { useTraceCare } from '../context/TraceCareContext';
 import { PORTAL_I18N } from '../data/i18n';
 import { AdherenceDose, LanguageCode } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
+import { OcrScannerModal } from '../components/OcrScannerModal';
 import {
   createSpeechRecognition,
   extractDurationHint,
@@ -149,6 +151,8 @@ export const PatientPortalPage: React.FC = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<PortalTab>('overview');
   const [memoryQuery, setMemoryQuery] = useState('');
+  const [elderMode, setElderMode] = useState(false);
+  const [ocrOpen, setOcrOpen] = useState(false);
 
   // Enhanced Voice Intake State
   const [voiceActive, setVoiceActive] = useState(false);
@@ -457,7 +461,22 @@ export const PatientPortalPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/80 p-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setElderMode((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
+              elderMode
+                ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
+                : 'border-slate-200 bg-white text-slate-700 hover:border-teal-300'
+            }`}
+            title="Switch to high-contrast voice-first layout for elders"
+          >
+            <Volume2 className="h-4 w-4" />
+            {elderMode ? 'Elder Voice Mode: ON' : 'Elder Voice Mode'}
+          </button>
+
+          <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/80 p-1.5">
           <Languages className="h-4 w-4 text-teal-700 ml-1" />
           <span className="hidden sm:inline text-xs font-semibold text-teal-900 mr-1">
             {t.languageLabel}:
@@ -481,7 +500,85 @@ export const PatientPortalPage: React.FC = () => {
             </button>
           ))}
         </div>
+        </div>
       </div>
+
+      {/* Voice-First Elder-Friendly Quick Bar */}
+      {elderMode && (
+        <div className="tc-navy-card rounded-2xl p-5 text-white space-y-3 tc-fade-up">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                Voice-First Mode · {language === 'mr' ? 'मराठी' : language === 'hi' ? 'हिन्दी' : 'English'}
+              </p>
+              <h2 className="text-lg sm:text-xl font-extrabold">
+                {language === 'mr'
+                  ? 'बोलून सांगा — टायपिंगची गरज नाही'
+                  : language === 'hi'
+                  ? 'बोलकर बताएं — टाइपिंग की ज़रूरत नहीं'
+                  : 'Speak Easily — No Typing Needed'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setElderMode(false)}
+              className="rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
+            >
+              Standard View
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button
+              type="button"
+              onClick={() => setActiveTab('intake')}
+              className="rounded-2xl bg-white px-4 py-4 text-left text-navy-900 shadow-lg hover:bg-teal-50 transition-all flex items-center gap-3"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white">
+                <Mic className="h-6 w-6" />
+              </span>
+              <span>
+                <span className="block text-base font-extrabold">
+                  {language === 'mr' ? 'आवाजात तक्रार सांगा' : language === 'hi' ? 'लक्षण बोलकर बताएं' : 'Speak Symptoms'}
+                </span>
+                <span className="text-xs text-slate-500">One-tap voice intake</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('adherence');
+                readScheduleAloud();
+              }}
+              className="rounded-2xl bg-white px-4 py-4 text-left text-navy-900 shadow-lg hover:bg-emerald-50 transition-all flex items-center gap-3"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                <Volume2 className="h-6 w-6" />
+              </span>
+              <span>
+                <span className="block text-base font-extrabold">
+                  {language === 'mr' ? 'औषधांचे वेळापत्रक ऐका' : language === 'hi' ? 'दवाइयों का समय सुनें' : 'Hear Today’s Pills'}
+                </span>
+                <span className="text-xs text-slate-500">Read aloud in your language</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setOcrOpen(true)}
+              className="rounded-2xl bg-white px-4 py-4 text-left text-navy-900 shadow-lg hover:bg-amber-50 transition-all flex items-center gap-3"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
+                <FileScan className="h-6 w-6" />
+              </span>
+              <span>
+                <span className="block text-base font-extrabold">
+                  {language === 'mr' ? 'जुना रिपोर्ट स्कॅन करा' : language === 'hi' ? 'पुरानी रिपोर्ट स्कैन करें' : 'Scan Old Report'}
+                </span>
+                <span className="text-xs text-slate-500">OCR reads printed/written slips</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2">
@@ -1021,6 +1118,14 @@ export const PatientPortalPage: React.FC = () => {
                   {t.uploadButton}
                 </button>
                 <button
+                  type="button"
+                  onClick={() => setOcrOpen(true)}
+                  className="tc-btn-secondary border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-xs"
+                >
+                  <FileScan className="h-3.5 w-3.5 text-amber-700" />
+                  Open Smart OCR + VLM Scanner
+                </button>
+                <button
                   onClick={() =>
                     uploadMockReport(
                       activePatient.id,
@@ -1439,6 +1544,8 @@ export const PatientPortalPage: React.FC = () => {
           )}
         </div>
       )}
+
+      <OcrScannerModal open={ocrOpen} onClose={() => setOcrOpen(false)} />
     </div>
   );
 };

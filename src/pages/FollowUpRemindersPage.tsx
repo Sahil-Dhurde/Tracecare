@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   FlaskConical,
   Plus,
+  RotateCw,
   Send,
   ShieldCheck,
   UserCheck,
@@ -22,6 +23,8 @@ export const FollowUpRemindersPage: React.FC = () => {
     doctorApproveReminder,
     patientConfirmReminder,
     dispatchSimulatedReminder,
+    simulateReminderBounce,
+    retryReminderDispatch,
     createDraftReminder,
   } = useTraceCare();
 
@@ -187,6 +190,8 @@ export const FollowUpRemindersPage: React.FC = () => {
                   tone={
                     r.deliveryStatus === 'Delivered (Simulated)'
                       ? 'green'
+                      : r.deliveryStatus === 'Failed — Retry Needed'
+                      ? 'rose'
                       : r.deliveryStatus === 'Ready to Queue'
                       ? 'teal'
                       : 'amber'
@@ -247,14 +252,36 @@ export const FollowUpRemindersPage: React.FC = () => {
                     Confirm (Patient Sim)
                   </button>
                 )}
-                <button
-                  disabled={!canSend}
-                  onClick={() => dispatchSimulatedReminder(r.id)}
-                  className="tc-btn-primary py-1.5 text-xs ml-auto"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  {r.deliveryStatus === 'Delivered (Simulated)' ? 'Logged' : 'Simulate Send'}
-                </button>
+                {r.deliveryStatus === 'Failed — Retry Needed' ? (
+                  <button
+                    onClick={() => retryReminderDispatch(r.id)}
+                    className="tc-btn-primary py-1.5 text-xs ml-auto bg-amber-600"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" />
+                    Retry Send ({r.retryCount ?? 1})
+                  </button>
+                ) : (
+                  <div className="ml-auto flex items-center gap-1.5">
+                    {canSend && (
+                      <button
+                        type="button"
+                        onClick={() => simulateReminderBounce(r.id)}
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                        title="Demonstrate failed delivery & safe retry recovery"
+                      >
+                        Sim Bounce
+                      </button>
+                    )}
+                    <button
+                      disabled={!canSend}
+                      onClick={() => dispatchSimulatedReminder(r.id)}
+                      className="tc-btn-primary py-1.5 text-xs"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      {r.deliveryStatus === 'Delivered (Simulated)' ? 'Logged' : 'Simulate Send'}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           );

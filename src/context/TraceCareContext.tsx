@@ -219,6 +219,10 @@ interface TraceCareContextValue extends PersistedState {
   resetDemoData: () => void;
   addAuditLog: (action: string, module: string, details: string, severity?: AuditLogEntry['severity'], patientId?: string) => void;
   toggleConsent: (patientId: string, key: 'recordingConsent' | 'aiSummaryConsent' | 'reminderConsent' | 'crossDocSafetyConsent') => void;
+  purgeAudioBufferLog: (patientId: string, durationLabel: string) => void;
+  sendForecastReportToDoctor: (patientId: string) => void;
+  simulateReminderBounce: (reminderId: string) => void;
+  retryReminderDispatch: (reminderId: string) => void;
   toggleTranscriptBookmark: (lineId: string) => void;
   appendLiveTranscriptLine: (speaker: 'Doctor' | 'Patient', text: string, lang: LanguageCode, tag?: TranscriptLine['tag']) => void;
   saveTranscriptToRecord: (patientId: string, durationLabel: string) => void;
@@ -1236,6 +1240,138 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     showToast('Simulated delivery logged (no real SMS/email sent).', 'success');
   };
 
+  const simulateReminderBounce = (reminderId: string) => {
+    const ts = nowLabel();
+    setState((prev) => {
+      const target = prev.reminders.find((r) => r.id === reminderId);
+      if (!target) return prev;
+      const nextRetry = (target.retryCount ?? 0) + 1;
+      const reminders = prev.reminders.map((r) =>
+        r.id === reminderId
+          ? {
+              ...r,
+              deliveryStatus: 'Failed — Retry Needed' as const,
+              retryCount: nextRetry,
+              lastActionNote: `Simulated transient gateway bounce at ${ts} (attempt ${nextRetry}) — queued for safe retry.`,
+            }
+          : r
+      );
+      return {
+        ...prev,
+        reminders,
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Reminder Bounce Simulated',
+            'Follow-Up Reminders',
+            `Transient delivery failure simulated for "${target.title}" (retry queued).`,
+            'warning',
+            target.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Simulated delivery failure — Retry queued safely.', 'warning');
+  };
+
+  const retryReminderDispatch = (reminderId: string) => {
+    const ts = nowLabel();
+    setState((prev) => {
+      const target = prev.reminders.find((r) => r.id === reminderId);
+      if (!target) return prev;
+      const attempt = (target.retryCount ?? 1) + 1;
+      const reminders = prev.reminders.map((r) =>
+        r.id === reminderId
+          ? {
+              ...r,
+              deliveryStatus: 'Delivered (Simulated)' as const,
+              retryCount: attempt,
+              lastActionNote: `Retry #${attempt} succeeded at ${ts} via ${r.channel} (simulated — no external message sent).`,
+            }
+          : r
+      );
+      const newLog: DeliveryLog = {
+        id: `dlv-retry-${Date.now()}`,
+        reminderId: target.id,
+        patientName: target.patientName,
+        category: target.category,
+        channel: target.channel,
+        messagePreview: `[RETRY #${attempt}] ${target.title} — scheduled ${target.scheduledFor} (Simulated).`,
+        sentAt: ts,
+        status: 'Delivered (Simulated)',
+      };
+      return {
+        ...prev,
+        reminders,
+        deliveryLogs: [newLog, ...prev.deliveryLogs],
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Reminder Retry Succeeded',
+            'Follow-Up Reminders',
+            `Retry attempt #${attempt} delivered "${target.title}" (simulated).`,
+            'success',
+            target.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Reminder retry succeeded & logged.', 'success');
+  };
+
+  const purgeAudioBufferLog = (patientId: string, durationLabel: string) => {
+    setState((prev) => ({
+      ...prev,
+      auditLogs: [
+        makeAuditEntry(
+          prev,
+          'Raw Audio Purged (DPDP)',
+          'Consultation Memory',
+          `Temporary audio buffer (${durationLabel}) deleted immediately after text extraction — 0 audio files retained.`,
+          'success',
+          patientId
+        ),
+        ...prev.auditLogs,
+      ],
+    }));
+    showToast('DPDP privacy: raw audio buffer deleted after transcription.', 'success');
+  };
+
+  const sendForecastReportToDoctor = (patientId: string) => {
+    const ts = nowLabel();
+    setState((prev) => {
+      const target = prev.patients.find((p) => p.id === patientId);
+      const evt: TimelineEvent = {
+        id: `tl-fc-${Date.now()}`,
+        patientId,
+        date: '2026-12-20',
+        time: ts.split(' ').slice(1).join(' '),
+        type: 'lab',
+        title: 'Predicted vs Actual Health Forecast Sent to Doctor',
+        summary: 'Illustrative non-clinical adherence & glucose trajectory report shared for physician review (not validated for dosing).',
+        actor: 'TraceCare Progress Engine',
+      };
+      return {
+        ...prev,
+        timeline: [evt, ...prev.timeline],
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Forecast Report Shared with MD',
+            'Health Progress',
+            `Illustrative predicted-vs-actual summary attached for ${target?.primaryPhysician ?? 'attending doctor'}.`,
+            'info',
+            patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Illustrative forecast report sent to doctor timeline.', 'success');
+  };
+
   const createDraftReminder = (
     rem: Omit<FollowUpReminder, 'id' | 'doctorApproved' | 'patientConfirmed' | 'deliveryStatus' | 'lastActionNote'>
   ) => {
@@ -2084,6 +2220,10 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         resetDemoData,
         addAuditLog,
         toggleConsent,
+        purgeAudioBufferLog,
+        sendForecastReportToDoctor,
+        simulateReminderBounce,
+        retryReminderDispatch,
         toggleTranscriptBookmark,
         appendLiveTranscriptLine,
         saveTranscriptToRecord,
