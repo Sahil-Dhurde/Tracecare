@@ -392,6 +392,28 @@ export interface AuthResult {
   remainingAttempts?: number;
 }
 
+export type HistoryTimelineCategory =
+  | 'appointment'
+  | 'report'
+  | 'allergy'
+  | 'medication'
+  | 'consultation'
+  | 'event';
+
+export interface HistoryTimelineEntry {
+  id: string;
+  date: string;
+  time?: string;
+  category: HistoryTimelineCategory;
+  title: string;
+  detail: string;
+  actor?: string;
+  citation?: CitationRef;
+  sourceTitle?: string;
+}
+
+export interface HistoryMetricPoint {
+  key: string;
 export type ScannedLabFlag = 'Low' | 'High' | 'Normal' | 'Unverified';
 
 export interface ExtractedLabItem {
@@ -401,6 +423,88 @@ export interface ExtractedLabItem {
   numericValue?: number;
   unit?: string;
   referenceRange?: string;
+  flag: 'Low' | 'High' | 'Normal' | 'Unstated';
+  highlightSnippet?: string;
+}
+
+export interface ComparableHistoryReport {
+  id: string;
+  sourceId?: string;
+  title: string;
+  date: string;
+  kind: 'Lab Report' | 'Visit Note' | 'Discharge Summary' | 'Measurement Snapshot' | 'Uploaded Report';
+  facility?: string;
+  metrics: HistoryMetricPoint[];
+}
+
+export interface ReportComparisonRow {
+  key: string;
+  testName: string;
+  previousValue?: string;
+  latestValue?: string;
+  previousUnit?: string;
+  latestUnit?: string;
+  previousRange?: string;
+  latestRange?: string;
+  previousFlag?: HistoryMetricPoint['flag'];
+  latestFlag?: HistoryMetricPoint['flag'];
+  numericDifference?: number;
+  unitMismatch: boolean;
+  rangeDiffers: boolean;
+  note?: string;
+}
+
+export interface HistoryChatAnswer {
+  id: string;
+  sender: 'user' | 'assistant';
+  timestamp: string;
+  text: string;
+  recordedFacts?: Array<{ text: string; citation?: CitationRef; date?: string }>;
+  educationalNote?: string;
+  missingInfo?: string[];
+  sources?: Array<{ title: string; date?: string; detail?: string; citation?: CitationRef }>;
+  insufficientEvidence?: boolean;
+  relatedQuestion?: string;
+}
+
+export interface SixMonthHealthSummary {
+  generatedAt: string;
+  windowStart: string;
+  windowEnd: string;
+  windowLabel: string;
+  recordCount: number;
+  sections: Array<{
+    title: string;
+    items: Array<{ text: string; date?: string; citation?: CitationRef }>;
+  }>;
+  comparableChanges: Array<{
+    label: string;
+    earlierLabel: string;
+    earlierValue: string;
+    latestLabel: string;
+    latestValue: string;
+    deltaText: string;
+  }>;
+  missingInformation: string[];
+  sources: Array<{ title: string; date: string; type: string; citation?: CitationRef }>;
+}
+
+export interface SharedHistorySummary {
+  id: string;
+  patientId: string;
+  patientName: string;
+  createdAt: string;
+  createdBy: string;
+  consentConfirmed: boolean;
+  patientQuestion: string;
+  relevantRecords: string[];
+  recordedChanges: string[];
+  missingInformation: string[];
+  sourcesUsed: Array<{ title: string; date?: string; citation?: CitationRef }>;
+  patientNote?: string;
+  status: 'Pending Doctor Review' | 'Reviewed';
+  reviewedBy?: string;
+  reviewedAt?: string;
   flag: ScannedLabFlag;
   simpleExplanation?: string;
   rawLine: string;

@@ -34,6 +34,7 @@ import {
   ScannedReportReviewStatus,
   SecuritySettings,
   SessionInfo,
+  SharedHistorySummary,
   SoapNote,
   SourceDocument,
   TimelineEvent,
@@ -122,6 +123,7 @@ interface PersistedState {
   loginHistory: LoginHistoryEntry[];
   summaryGeneratedAt: Record<string, string>;
   confirmedAppointmentIds: string[];
+  sharedHistorySummaries: SharedHistorySummary[];
   scannedReports: ScannedMedicalReport[];
 }
 
@@ -184,6 +186,7 @@ function buildInitialState(): PersistedState {
     ],
     summaryGeneratedAt: { 'pat-aarav': '2026-12-20 10:40 AM', 'pat-meera': '2026-11-18 11:25 AM' },
     confirmedAppointmentIds: [],
+    sharedHistorySummaries: [],
     scannedReports: SEED_SCANNED_REPORTS,
   };
 }
@@ -270,6 +273,8 @@ interface TraceCareContextValue extends PersistedState {
   lockSession: (reason?: string) => void;
   unlockSession: (password: string) => Promise<{ ok: boolean; error?: string }>;
   touchSessionActivity: () => void;
+  shareHistorySummary: (summary: Omit<SharedHistorySummary, 'id' | 'status' | 'createdAt'>) => SharedHistorySummary;
+  markSharedSummaryReviewed: (summaryId: string) => void;
   addScannedReport: (report: Omit<ScannedMedicalReport, 'id' | 'sourceDocumentId'>) => ScannedMedicalReport;
   reviewScannedReport: (reportId: string, reviewStatus: ScannedReportReviewStatus, doctorNotes: string) => void;
   deleteScannedReport: (reportId: string) => void;
@@ -2210,6 +2215,30 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   };
 
+  const shareHistorySummary = (
+    input: Omit<SharedHistorySummary, 'id' | 'status' | 'createdAt'>
+  ): SharedHistorySummary => {
+    const ts = formatCurrentTimestamp();
+    const saved: SharedHistorySummary = {
+      ...input,
+      id: `shs-${Date.now()}`,
+      createdAt: ts,
+      status: 'Pending Doctor Review',
+    };
+    setState((prev) => {
+      const evt: TimelineEvent = {
+        id: `tl-shs-${Date.now()}`,
+        patientId: saved.patientId,
+        date: ts.split(' ')[0],
+        time: ts.split(' ').slice(1).join(' '),
+        type: 'intake',
+        title: 'Patient Shared Health History Summary for Doctor Review',
+        summary: `Question: "${saved.patientQuestion.slice(0, 100)}" (${saved.sourcesUsed.length} source(s) linked, explicit consent recorded).`,
+        actor: saved.createdBy,
+      };
+      return {
+        ...prev,
+        sharedHistorySummaries: [saved, ...(prev.sharedHistorySummaries ?? [])],
   const addScannedReport = (
     report: Omit<ScannedMedicalReport, 'id' | 'sourceDocumentId'>
   ): ScannedMedicalReport => {
@@ -2338,6 +2367,11 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         auditLogs: [
           makeAuditEntry(
             prev,
+            'Health History Summary Shared (Consented)',
+            'Ask My Health History',
+            `Consented summary shared for ${saved.patientName} — awaiting doctor review.`,
+            'success',
+            saved.patientId
             `Scanned Report ${reviewStatus}`,
             'Medical Report Scanner',
             `"${target.fileName}" marked ${reviewStatus} by ${reviewerName}.`,
@@ -2348,6 +2382,33 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ],
       };
     });
+    showToast('Summary saved for doctor review with your consent.', 'success');
+    return saved;
+  };
+
+  const markSharedSummaryReviewed = (summaryId: string) => {
+    const ts = formatCurrentTimestamp();
+    setState((prev) => {
+      const target = (prev.sharedHistorySummaries ?? []).find((s) => s.id === summaryId);
+      if (!target) return prev;
+      const reviewer =
+        prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ??
+        prev.users.find((u) => u.role === 'doctor')?.name ??
+        'Attending Physician';
+      return {
+        ...prev,
+        sharedHistorySummaries: (prev.sharedHistorySummaries ?? []).map((s) =>
+          s.id === summaryId
+            ? { ...s, status: 'Reviewed', reviewedBy: reviewer, reviewedAt: ts }
+            : s
+        ),
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Shared Health History Summary Reviewed',
+            'Ask My Health History',
+            `Reviewed by ${reviewer} for ${target.patientName}.`,
+            'success',
     showToast(`Doctor review saved (${reviewStatus}).`, 'success');
   };
 
@@ -2371,6 +2432,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ],
       };
     });
+    showToast('Marked shared summary as reviewed.', 'success');
     showToast('Removed report from scanner history.', 'info');
   };
 
@@ -2438,6 +2500,8 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         lockSession,
         unlockSession,
         touchSessionActivity,
+        shareHistorySummary,
+        markSharedSummaryReviewed,
         addScannedReport,
         reviewScannedReport,
         deleteScannedReport,
