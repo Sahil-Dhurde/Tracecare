@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Activity,
@@ -18,6 +18,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useTraceCare } from '../context/TraceCareContext';
+import { BackendHealth, fetchBackendHealth } from '../utils/apiClient';
 
 interface NavItem {
   to: string;
@@ -28,7 +29,31 @@ interface NavItem {
 }
 
 export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
-  const { currentRole, conflicts, activePatient, patients, activePatientId, setActivePatientId, reminders, scannedReports } = useTraceCare();
+const {
+  currentRole,
+  conflicts,
+  activePatient,
+  patients,
+  activePatientId,
+  setActivePatientId,
+  reminders,
+  scannedReports
+} = useTraceCare();
+
+const [apiHealth, setApiHealth] =
+  useState<BackendHealth | null>(null);
+
+useEffect(() => {
+  let active = true;
+
+  fetchBackendHealth().then((res) => {
+    if (active) setApiHealth(res);
+  });
+
+  return () => {
+    active = false;
+  };
+}, []);
   const pendingConflicts = conflicts.filter(
     (c) => c.patientId === activePatient.id && c.status === 'Needs Doctor Verification'
   ).length;
@@ -187,9 +212,26 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
 
       <div className="border-t border-slate-200/80 px-4 py-3.5 bg-slate-50/60">
         <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]" />
-            Workspace Ready
+          <span
+            className="inline-flex items-center gap-1.5"
+            title={
+              apiHealth
+                ? `Connected to FastAPI (${apiHealth.database}${apiHealth.pgvector_enabled ? ' + pgvector' : ''})`
+                : 'Running in standalone client-side localStorage mode'
+            }
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                apiHealth
+                  ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]'
+                  : 'bg-teal-500 shadow-[0_0_8px_rgba(68,87,212,0.55)]'
+              }`}
+            />
+            {apiHealth
+              ? apiHealth.pgvector_enabled
+                ? 'FastAPI · pgvector'
+                : 'FastAPI · Live'
+              : 'Local Mode Ready'}
           </span>
           <span className="font-mono text-[10px] text-slate-400">v1.0</span>
         </div>

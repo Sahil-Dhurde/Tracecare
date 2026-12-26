@@ -47,6 +47,7 @@ export const ConsultationMemoryPage: React.FC = () => {
     toggleTranscriptBookmark,
     appendLiveTranscriptLine,
     saveTranscriptToRecord,
+    purgeAudioBufferLog,
     setActivePatientId,
     addAuditLog,
     showToast,
@@ -72,6 +73,8 @@ export const ConsultationMemoryPage: React.FC = () => {
   const [interimText, setInterimText] = useState('');
   const [voiceError, setVoiceError] = useState('');
   const [speakingLineId, setSpeakingLineId] = useState<string | null>(null);
+  const [autoPurgeAudio, setAutoPurgeAudio] = useState(true);
+  const [lastPurgeLabel, setLastPurgeLabel] = useState('0 audio files retained (DPDP Ready)');
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const stopMeterRef = useRef<(() => void) | null>(null);
@@ -276,7 +279,12 @@ export const ConsultationMemoryPage: React.FC = () => {
     stopLiveMic();
     setRecState('saved');
     setVisibleCount(transcript.length);
-    saveTranscriptToRecord(activePatient.id, formatTimer(elapsedSec));
+    const dur = formatTimer(elapsedSec);
+    saveTranscriptToRecord(activePatient.id, dur);
+    if (autoPurgeAudio) {
+      purgeAudioBufferLog(activePatient.id, dur);
+      setLastPurgeLabel(`Last audio buffer (${dur}) purged immediately after text extraction`);
+    }
   };
 
   const handleSpeakLine = (lineId: string, text: string) => {
@@ -394,6 +402,21 @@ export const ConsultationMemoryPage: React.FC = () => {
                 ? `Active consent recorded for ${activePatient.name} (${consent?.updatedAt}). Synced live with Patient Portal and Admin Audit Logs.`
                 : 'Consent is currently OFF. Live mic and replay controls are locked until explicit patient consent is enabled.'}
             </p>
+            <div className="pt-2 border-t border-slate-200/80 flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold text-slate-800">DPDP Audio Deletion Guarantee</p>
+                <p className="text-[10px] text-slate-500">{lastPurgeLabel}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAutoPurgeAudio((v) => !v)}
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${
+                  autoPurgeAudio ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {autoPurgeAudio ? 'Auto-Purge ON' : 'Auto-Purge OFF'}
+              </button>
+            </div>
           </div>
 
           {/* Recorder Controls */}

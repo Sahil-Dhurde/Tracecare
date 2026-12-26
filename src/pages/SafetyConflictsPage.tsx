@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Database,
   FileSearch,
   ShieldAlert,
   ShieldCheck,
@@ -11,6 +12,7 @@ import { PatientBanner } from '../components/PatientBanner';
 import { CitationBadge } from '../components/CitationBadge';
 import { StatusBadge } from '../components/StatusBadge';
 import { MedicationConflict } from '../types';
+import { evaluateSqlSafetyRules } from '../utils/ruleEngine';
 
 export const SafetyConflictsPage: React.FC = () => {
   const { activePatient, conflicts, verifyConflict, setActivePatientId } = useTraceCare();
@@ -20,6 +22,8 @@ export const SafetyConflictsPage: React.FC = () => {
 
   const patientConflicts =
     scope === 'all' ? conflicts : conflicts.filter((c) => c.patientId === activePatient.id);
+  const sqlFindings = evaluateSqlSafetyRules(activePatient, conflicts);
+  const sqlFlaggedCount = sqlFindings.filter((f) => f.status === 'FLAGGED').length;
 
   const handleSubmit = (conflictId: string) => {
     const selectedStatus = choiceById[conflictId] ?? 'Verified — Reconciliation Pending';
@@ -68,6 +72,49 @@ export const SafetyConflictsPage: React.FC = () => {
         <p className="text-xs leading-relaxed text-amber-950">
           <strong>Clinical Safety Rule:</strong> TraceCare detects conflicting medication entries across documents and highlights side-by-side excerpts. It <strong>NEVER</strong> automatically recommends or calculates a dose change. All reconciliation decisions belong solely to the physician.
         </p>
+      </div>
+
+      {/* Live SQL-Style Dose & Allergy Rule Engine Panel */}
+      <div className="tc-card p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <Database className="h-4 w-4 text-teal-600" />
+              Deterministic SQL Safety Rule Engine — {activePatient.name}
+            </h2>
+            <p className="text-xs text-slate-500">
+              Cross-checks dose strengths, allergy classes, duplicate therapy &amp; NSAID interactions (rule-based, zero AI guessing)
+            </p>
+          </div>
+          <StatusBadge
+            label={sqlFlaggedCount > 0 ? `${sqlFlaggedCount} Rule(s) Flagged` : 'All 4 Rules Passed'}
+            tone={sqlFlaggedCount > 0 ? 'rose' : 'green'}
+            dot
+          />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {sqlFindings.map((rule) => (
+            <div
+              key={rule.ruleId}
+              className={`rounded-xl border p-3.5 space-y-1.5 ${
+                rule.status === 'FLAGGED'
+                  ? 'border-rose-200 bg-rose-50/55'
+                  : 'border-emerald-200 bg-emerald-50/45'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-900">
+                  {rule.ruleId} · {rule.ruleName}
+                </span>
+                <StatusBadge label={rule.status} tone={rule.status === 'FLAGGED' ? 'rose' : 'green'} />
+              </div>
+              <p className="text-[11px] text-slate-700 leading-relaxed">{rule.detail}</p>
+              <pre className="rounded-lg bg-navy-900 px-2.5 py-1.5 text-[9.5px] font-mono text-teal-200 overflow-x-auto">
+                {rule.sqlPreview}
+              </pre>
+            </div>
+          ))}
+        </div>
       </div>
 
       {patientConflicts.length === 0 ? (
