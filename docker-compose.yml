@@ -17,7 +17,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-
+ 
   api:
     build: ./backend
     container_name: tracecare-fastapi
