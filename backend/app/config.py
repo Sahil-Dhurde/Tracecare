@@ -21,8 +21,6 @@ class Settings:
     DPDP_DELETE_RAW_AUDIO: bool = os.getenv("DPDP_DELETE_RAW_AUDIO", "true").lower() == "true"
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-helium").strip()
-    OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "").strip()
-    OPENAI_MODEL: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
 
     @property
     def is_postgres(self) -> bool:

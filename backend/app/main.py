@@ -161,6 +161,7 @@ def favicon() -> Response:
 # ── Health & Diagnostics ─────────────────────────────────────────────────────
 @app.get("/api/health")
 def health(db: Session = Depends(get_db)) -> Dict[str, Any]:
+    gem = gemini_status()
     return {
         "status": "ok",
         "service": settings.APP_NAME,
@@ -169,8 +170,8 @@ def health(db: Session = Depends(get_db)) -> Dict[str, Any]:
         "database": "postgresql" if settings.is_postgres else "sqlite-fallback",
         "pgvector_enabled": PGVECTOR_ENABLED,
         "dpdp_delete_raw_audio": settings.DPDP_DELETE_RAW_AUDIO,
-        **gemini_status(),
-        "llm_configured": bool(settings.OPENAI_API_KEY),
+        **gem,
+        "llm_configured": gem["gemini_configured"],
         "ai_modules": check_ai_capabilities(),
         "counts": {
             "patients": db.query(Patient).count(),
