@@ -21,6 +21,7 @@ import { SecurityCenterPage } from './pages/SecurityCenterPage';
 // New feature imports
 import { AskHealthHistoryPage } from './pages/AskHealthHistoryPage';
 import { MedicalReportScannerPage } from './pages/MedicalReportScannerPage';
+import { AppointmentBookingPage } from './pages/AppointmentBookingPage';
 import { RoleGuard } from './components/RoleGuard';
 
 const App: React.FC = () => {
@@ -49,7 +50,7 @@ const App: React.FC = () => {
                   <Navigate
                     to={
                       currentRole === 'patient'
-                        ? '/portal'
+                        ? '/appointments'
                         : currentRole === 'admin'
                         ? '/admin'
                         : '/doctor'
@@ -73,7 +74,13 @@ const App: React.FC = () => {
 
               <Route
                 path="/records"
-                element={<Navigate to={`/patients/${activePatientId}`} replace />}
+                element={
+                  currentRole === 'patient' ? (
+                    <Navigate to={`/patients/${activePatientId}`} replace />
+                  ) : (
+                    <PatientRecordPage directoryMode />
+                  )
+                }
               />
 
               <Route path="/patients/:id" element={<PatientRecordPage />} />
@@ -117,6 +124,7 @@ const App: React.FC = () => {
                 }
               />
 
+              <Route path="/appointments" element={<AppointmentBookingPage />} />
               <Route path="/portal" element={<PatientPortalPage />} />
               <Route path="/adherence" element={<MedicineTrackerPage />} />
               <Route path="/reminders" element={<FollowUpRemindersPage />} />
@@ -154,7 +162,7 @@ const App: React.FC = () => {
                   <Navigate
                     to={
                       currentRole === 'patient'
-                        ? '/portal'
+                        ? '/appointments'
                         : currentRole === 'admin'
                         ? '/admin'
                         : '/doctor'

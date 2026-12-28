@@ -673,7 +673,7 @@ export const ConsultationMemoryPage: React.FC = () => {
             {/* Search & Speaker filter */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative flex-1 min-w-[220px]">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -747,7 +747,7 @@ export const ConsultationMemoryPage: React.FC = () => {
                             className={`rounded-lg p-1.5 transition-colors ${
                               isLineSpeaking
                                 ? 'bg-teal-100 text-teal-800'
-                                : 'text-slate-400 hover:bg-slate-200/60 hover:text-teal-700'
+                                : 'text-slate-500 hover:bg-slate-200/60 hover:text-teal-700'
                             }`}
                             title={isLineSpeaking ? 'Stop audio playback' : 'Listen aloud'}
                           >
@@ -764,7 +764,7 @@ export const ConsultationMemoryPage: React.FC = () => {
                           className={`rounded-lg p-1.5 transition-colors ${
                             line.bookmarked
                               ? 'bg-amber-100 text-amber-700'
-                              : 'text-slate-400 hover:bg-slate-200/60 hover:text-slate-700'
+                              : 'text-slate-500 hover:bg-slate-200/60 hover:text-slate-700'
                           }`}
                           title="Bookmark clinical moment"
                         >

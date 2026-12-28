@@ -113,7 +113,7 @@ export const SecurityCenterPage: React.FC = () => {
     setPwMsg({ tone: 'ok', text: 'Password updated and re-hashed with a fresh random salt (SHA-256).' });
   };
 
-  const strengthColors = ['bg-rose-500', 'bg-rose-400', 'bg-amber-400', 'bg-teal-500', 'bg-emerald-600'];
+  const strengthColors = ['bg-rose-600', 'bg-rose-400', 'bg-amber-400', 'bg-teal-500', 'bg-emerald-600'];
 
   return (
     <div className="space-y-5">
@@ -175,7 +175,7 @@ export const SecurityCenterPage: React.FC = () => {
         <TiltCard intensity={8} className="tc-card p-5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Idle Auto-Lock</span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-teal-400 tc-icon-3d">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy-900 text-teal-400 tc-icon-3d">
               <Timer className="h-4 w-4" />
             </span>
           </div>
@@ -188,7 +188,7 @@ export const SecurityCenterPage: React.FC = () => {
         <TiltCard intensity={8} className="tc-card p-5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Brute-Force Shield</span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white tc-icon-3d">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white tc-icon-3d">
               <ShieldAlert className="h-4 w-4" />
             </span>
           </div>
@@ -435,7 +435,7 @@ export const SecurityCenterPage: React.FC = () => {
                       label={lh.status}
                       tone={lh.status === 'Success' ? 'green' : lh.status === 'Locked' ? 'rose' : 'amber'}
                     />
-                    <p className="font-mono text-[10px] text-slate-400">{lh.timestamp.split(' ').slice(1).join(' ')}</p>
+                    <p className="font-mono text-[10px] text-slate-500">{lh.timestamp.split(' ').slice(1).join(' ')}</p>
                   </div>
                 </div>
               ))}
@@ -455,7 +455,7 @@ export const SecurityCenterPage: React.FC = () => {
                         label={log.action}
                         tone={log.severity === 'warning' ? 'amber' : log.severity === 'success' ? 'green' : 'teal'}
                       />
-                      <span className="font-mono text-[10px] text-slate-400">
+                      <span className="font-mono text-[10px] text-slate-500">
                         {log.timestamp.split(' ').slice(1).join(' ')}
                       </span>
                     </div>
@@ -468,7 +468,7 @@ export const SecurityCenterPage: React.FC = () => {
         </div>
       </div>
 
-      <p className="text-[11px] text-slate-400 text-center">
+      <p className="text-[11px] text-slate-500 text-center">
         Note: Client-side Web Crypto SHA-256 hashing, OTP verification, RBAC, and session locking run locally in browser storage for demonstration and are not a substitute for server-side HIPAA-compliant IAM.
       </p>
     </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -10,20 +10,37 @@ import {
   X,
 } from 'lucide-react';
 import { useTraceCare } from '../context/TraceCareContext';
+import { PatientRecord } from '../types';
 import { buildCareSheetHash, generateVerificationMatrix } from '../utils/qrCode';
 
 interface PrintableCareSheetModalProps {
   open: boolean;
   onClose: () => void;
+  /** Optional explicit patient override to prevent wrong-patient printing (fixes P0 F1). */
+  patient?: PatientRecord | null;
 }
 
 export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = ({
   open,
   onClose,
+  patient: patientProp,
 }) => {
-  const { activePatient, soapNotes, conflicts, currentUser, addAuditLog, showToast } = useTraceCare();
+  const { activePatient: contextPatient, soapNotes, conflicts, currentUser, addAuditLog, showToast } = useTraceCare();
+  const activePatient = patientProp ?? contextPatient;
   const [copied, setCopied] = useState(false);
   const [qrZoomed, setQrZoomed] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (qrZoomed) setQrZoomed(false);
+        else onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, qrZoomed, onClose]);
 
   const soap = soapNotes[activePatient.id];
   const isApproved = soap?.status === 'Approved';
@@ -88,11 +105,14 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-6 backdrop-blur-[3px] overflow-y-auto tc-print-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Printable Prescription and Care Sheet Preview"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-3 sm:p-6 backdrop-blur-[1px] overflow-y-auto tc-print-overlay"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl rounded-2xl border border-slate-200 bg-white shadow-[0_32px_90px_-20px_rgba(24,29,54,0.55)] overflow-hidden my-auto tc-modal-3d tc-printable-sheet"
+        className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-popover my-auto tc-modal-3d tc-printable-sheet"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Action Bar (hidden on print) */}
@@ -112,7 +132,7 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
             </button>
             <button
               onClick={onClose}
-              className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+              className="rounded-xl p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
               aria-label="Close care sheet preview"
             >
               <X className="h-4 w-4" />
@@ -194,24 +214,24 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
           {/* Patient Metadata Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-xs">
             <div>
-              <p className="text-[10px] font-bold uppercase text-slate-400">Patient Name</p>
+              <p className="text-[10px] font-bold uppercase text-slate-500">Patient Name</p>
               <p className="font-bold text-slate-900 mt-0.5">{activePatient.name}</p>
               <p className="text-[11px] text-slate-500">{activePatient.age}y · {activePatient.sex} · Blood {activePatient.bloodGroup}</p>
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase text-slate-400">Medical Record #</p>
+              <p className="text-[10px] font-bold uppercase text-slate-500">Medical Record #</p>
               <p className="font-mono font-bold text-slate-900 mt-0.5">{activePatient.mrn}</p>
               <p className="text-[11px] text-slate-500">Attending: {activePatient.primaryPhysician}</p>
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase text-slate-400">Latest Vitals</p>
+              <p className="text-[10px] font-bold uppercase text-slate-500">Latest Vitals</p>
               <p className="font-bold text-slate-900 mt-0.5">
                 {latestVitals ? `BP ${latestVitals.systolicBp}/${latestVitals.diastolicBp} · HbA1c ${latestVitals.hba1c}%` : 'Pending entry'}
               </p>
               <p className="text-[11px] text-slate-500">{latestVitals ? `Fasting ${latestVitals.fastingGlucose} mg/dL` : ''}</p>
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase text-slate-400">Follow-Up Date</p>
+              <p className="text-[10px] font-bold uppercase text-slate-500">Follow-Up Date</p>
               <p className="font-bold text-teal-800 mt-0.5">{activePatient.nextVisitDate}</p>
               <p className="text-[11px] text-slate-500">Issued: Dec 20, 2026</p>
             </div>
@@ -343,22 +363,26 @@ export const PrintableCareSheetModal: React.FC<PrintableCareSheetModalProps> = (
 
       {qrZoomed && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm no-print"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-sm no-print"
           onClick={(e) => {
             e.stopPropagation();
             setQrZoomed(false);
           }}
         >
           <div
-            className="rounded-3xl bg-white p-6 shadow-2xl text-center space-y-4 max-w-sm w-full tc-modal-3d"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Scan Care Sheet QR"
+            className="rounded-xl bg-white p-6 shadow-popover text-center space-y-4 max-w-sm w-full max-h-[90vh] overflow-y-auto tc-modal-3d"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-extrabold text-navy-900">Scan Care Sheet QR</span>
+              <span className="text-sm font-bold text-navy-900">Scan Care Sheet QR</span>
               <button
                 type="button"
+                aria-label="Close QR preview"
                 onClick={() => setQrZoomed(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               >
                 <X className="h-4 w-4" />
               </button>

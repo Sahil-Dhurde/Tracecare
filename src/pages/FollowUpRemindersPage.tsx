@@ -139,7 +139,7 @@ export const FollowUpRemindersPage: React.FC = () => {
               onClick={() => setCategoryFilter(cat)}
               className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                 categoryFilter === cat
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-navy-900 text-white'
                   : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
