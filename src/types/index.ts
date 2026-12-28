@@ -414,10 +414,6 @@ export interface HistoryTimelineEntry {
 
 export interface HistoryMetricPoint {
   key: string;
-export type ScannedLabFlag = 'Low' | 'High' | 'Normal' | 'Unverified';
-
-export interface ExtractedLabItem {
-  id: string;
   testName: string;
   value: string;
   numericValue?: number;
@@ -505,6 +501,17 @@ export interface SharedHistorySummary {
   status: 'Pending Doctor Review' | 'Reviewed';
   reviewedBy?: string;
   reviewedAt?: string;
+}
+
+export type ScannedLabFlag = 'Low' | 'High' | 'Normal' | 'Unverified';
+
+export interface ExtractedLabItem {
+  id: string;
+  testName: string;
+  value: string;
+  numericValue?: number;
+  unit?: string;
+  referenceRange?: string;
   flag: ScannedLabFlag;
   simpleExplanation?: string;
   rawLine: string;
@@ -546,4 +553,60 @@ export interface ScannedMedicalReport {
   doctorNotes?: string;
   sourceDocumentId?: string;
   isSampleDemo?: boolean;
+}
+
+export type ClinicRecordingStatus =
+  | 'Draft'
+  | 'Pending Doctor Review'
+  | 'Approved'
+  | 'Sent to Patient';
+
+export type ClinicDeliveryChannel =
+  | 'In-App Patient Portal'
+  | 'Simulated Email'
+  | 'Simulated SMS Notification';
+
+export interface ClinicTranscriptEntry {
+  id: string;
+  timestamp: string;
+  speaker: 'Doctor' | 'Patient';
+  speakerName: string;
+  text: string;
+  language: LanguageCode;
+  tag?: 'Symptom' | 'Medication' | 'Allergy' | 'Plan' | 'Safety';
+}
+
+export interface ClinicVisitInsightReport {
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientMrn: string;
+  visitDate: string;
+  recordedAt: string;
+  durationLabel: string;
+  language: LanguageCode;
+  recordingSource: 'Live Mic (Local)' | 'Backend Whisper (DPDP)' | 'Sample Visit' | 'Manual Notes';
+  consentConfirmed: boolean;
+  audioPurged: boolean;
+  title: string;
+  executiveSummary: string;
+  symptomsAndConcerns: string[];
+  medicationsDiscussed: string[];
+  safetyAndAllergyAlerts: string[];
+  actionPlan: string[];
+  followUpTests: string[];
+  lifestyleGuidance: string[];
+  missingInfoToVerify: string[];
+  patientFriendlySummary: string;
+  doctorNotes: string;
+  transcript: ClinicTranscriptEntry[];
+  status: ClinicRecordingStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  verificationHash?: string;
+  sentAt?: string;
+  sentBy?: string;
+  deliveryChannel?: ClinicDeliveryChannel;
+  recipientContact?: string;
+  sourceDocumentId?: string;
 }

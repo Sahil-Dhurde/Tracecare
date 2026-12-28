@@ -22,6 +22,8 @@ import {
   AuthCredential,
   AuthResult,
   CitationRef,
+  ClinicDeliveryChannel,
+  ClinicVisitInsightReport,
   ConsentState,
   DeliveryLog,
   FollowUpReminder,
@@ -56,6 +58,7 @@ import {
   SESSION_TIMEOUT_DEFAULT_MIN,
   timingSafeEqual,
 } from '../utils/security';
+import { buildClinicReportHash } from '../utils/visitInsights';
 
 const STORAGE_KEY = 'tracecare_workspace_v5';
 
@@ -125,6 +128,7 @@ interface PersistedState {
   confirmedAppointmentIds: string[];
   sharedHistorySummaries: SharedHistorySummary[];
   scannedReports: ScannedMedicalReport[];
+  clinicVisitRecordings: ClinicVisitInsightReport[];
 }
 
 function nowLabel(): string {
@@ -188,6 +192,7 @@ function buildInitialState(): PersistedState {
     confirmedAppointmentIds: [],
     sharedHistorySummaries: [],
     scannedReports: SEED_SCANNED_REPORTS,
+    clinicVisitRecordings: [],
   };
 }
 
@@ -278,6 +283,16 @@ interface TraceCareContextValue extends PersistedState {
   addScannedReport: (report: Omit<ScannedMedicalReport, 'id' | 'sourceDocumentId'>) => ScannedMedicalReport;
   reviewScannedReport: (reportId: string, reviewStatus: ScannedReportReviewStatus, doctorNotes: string) => void;
   deleteScannedReport: (reportId: string) => void;
+  saveClinicVisitRecording: (
+    report: Omit<ClinicVisitInsightReport, 'id'> & { id?: string }
+  ) => ClinicVisitInsightReport;
+  approveClinicVisitReport: (reportId: string, doctorNotes?: string) => ClinicVisitInsightReport | null;
+  sendClinicVisitPdfToPatient: (
+    reportId: string,
+    channel: ClinicDeliveryChannel,
+    recipientContact?: string
+  ) => boolean;
+  deleteClinicVisitRecording: (reportId: string) => void;
 }
 
 const TraceCareContext = createContext<TraceCareContextValue | null>(null);
@@ -2239,6 +2254,56 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return {
         ...prev,
         sharedHistorySummaries: [saved, ...(prev.sharedHistorySummaries ?? [])],
+        timeline: [evt, ...prev.timeline],
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Health History Summary Shared (Consented)',
+            'Ask My Health History',
+            `Consented summary shared for ${saved.patientName} — awaiting doctor review.`,
+            'success',
+            saved.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Summary saved for doctor review with your consent.', 'success');
+    return saved;
+  };
+
+  const markSharedSummaryReviewed = (summaryId: string) => {
+    const ts = formatCurrentTimestamp();
+    setState((prev) => {
+      const target = (prev.sharedHistorySummaries ?? []).find((s) => s.id === summaryId);
+      if (!target) return prev;
+      const reviewer =
+        prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ??
+        prev.users.find((u) => u.role === 'doctor')?.name ??
+        'Attending Physician';
+      return {
+        ...prev,
+        sharedHistorySummaries: (prev.sharedHistorySummaries ?? []).map((s) =>
+          s.id === summaryId
+            ? { ...s, status: 'Reviewed', reviewedBy: reviewer, reviewedAt: ts }
+            : s
+        ),
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Shared Health History Summary Reviewed',
+            'Ask My Health History',
+            `Reviewed by ${reviewer} for ${target.patientName}.`,
+            'success',
+            target.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Marked shared summary as reviewed.', 'success');
+  };
+
   const addScannedReport = (
     report: Omit<ScannedMedicalReport, 'id' | 'sourceDocumentId'>
   ): ScannedMedicalReport => {
@@ -2367,11 +2432,6 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         auditLogs: [
           makeAuditEntry(
             prev,
-            'Health History Summary Shared (Consented)',
-            'Ask My Health History',
-            `Consented summary shared for ${saved.patientName} — awaiting doctor review.`,
-            'success',
-            saved.patientId
             `Scanned Report ${reviewStatus}`,
             'Medical Report Scanner',
             `"${target.fileName}" marked ${reviewStatus} by ${reviewerName}.`,
@@ -2382,33 +2442,6 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ],
       };
     });
-    showToast('Summary saved for doctor review with your consent.', 'success');
-    return saved;
-  };
-
-  const markSharedSummaryReviewed = (summaryId: string) => {
-    const ts = formatCurrentTimestamp();
-    setState((prev) => {
-      const target = (prev.sharedHistorySummaries ?? []).find((s) => s.id === summaryId);
-      if (!target) return prev;
-      const reviewer =
-        prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ??
-        prev.users.find((u) => u.role === 'doctor')?.name ??
-        'Attending Physician';
-      return {
-        ...prev,
-        sharedHistorySummaries: (prev.sharedHistorySummaries ?? []).map((s) =>
-          s.id === summaryId
-            ? { ...s, status: 'Reviewed', reviewedBy: reviewer, reviewedAt: ts }
-            : s
-        ),
-        auditLogs: [
-          makeAuditEntry(
-            prev,
-            'Shared Health History Summary Reviewed',
-            'Ask My Health History',
-            `Reviewed by ${reviewer} for ${target.patientName}.`,
-            'success',
     showToast(`Doctor review saved (${reviewStatus}).`, 'success');
   };
 
@@ -2432,8 +2465,251 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ],
       };
     });
-    showToast('Marked shared summary as reviewed.', 'success');
     showToast('Removed report from scanner history.', 'info');
+  };
+
+  const saveClinicVisitRecording = (
+    input: Omit<ClinicVisitInsightReport, 'id'> & { id?: string }
+  ): ClinicVisitInsightReport => {
+    const id = input.id ?? `cvr-${Date.now()}`;
+    const isUpdate = Boolean(input.id);
+    const saved: ClinicVisitInsightReport = {
+      ...input,
+      id,
+      verificationHash:
+        input.status === 'Approved' || input.status === 'Sent to Patient'
+          ? input.verificationHash ?? buildClinicReportHash({ ...input, id })
+          : undefined,
+    };
+
+    setState((prev) => {
+      const existingList = prev.clinicVisitRecordings ?? [];
+      const exists = existingList.some((r) => r.id === id);
+      const nextList = exists
+        ? existingList.map((r) => (r.id === id ? saved : r))
+        : [saved, ...existingList];
+
+      return {
+        ...prev,
+        clinicVisitRecordings: nextList,
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            isUpdate ? 'Clinic Visit Insights Updated' : 'Clinic Visit Recording Saved',
+            'Clinic Recording',
+            `${saved.title} (${saved.durationLabel}, ${saved.transcript.length} turns) — Status: ${saved.status}.`,
+            'info',
+            saved.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+
+    showToast(
+      isUpdate ? 'Clinic visit insight edits saved.' : 'Insights generated — ready for doctor review.',
+      'success'
+    );
+    return saved;
+  };
+
+  const approveClinicVisitReport = (
+    reportId: string,
+    doctorNotes?: string
+  ): ClinicVisitInsightReport | null => {
+    const ts = formatCurrentTimestamp();
+    let approvedOut: ClinicVisitInsightReport | null = null;
+
+    setState((prev) => {
+      const list = prev.clinicVisitRecordings ?? [];
+      const target = list.find((r) => r.id === reportId);
+      if (!target) return prev;
+      const reviewerName =
+        prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ??
+        prev.users.find((u) => u.role === 'doctor')?.name ??
+        'Dr. Ananya Deshmukh';
+
+      const draftApproved: ClinicVisitInsightReport = {
+        ...target,
+        doctorNotes: doctorNotes !== undefined ? doctorNotes : target.doctorNotes,
+        status: 'Approved',
+        reviewedBy: reviewerName,
+        reviewedAt: ts,
+      };
+      const verificationHash = buildClinicReportHash(draftApproved);
+      const finalReport: ClinicVisitInsightReport = {
+        ...draftApproved,
+        verificationHash,
+      };
+      approvedOut = finalReport;
+
+      return {
+        ...prev,
+        clinicVisitRecordings: list.map((r) => (r.id === reportId ? finalReport : r)),
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Clinic Visit Insights Approved by Doctor',
+            'Clinic Recording',
+            `"${finalReport.title}" approved by ${reviewerName} (hash ${verificationHash}). Ready to send as PDF.`,
+            'success',
+            finalReport.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+
+    if (approvedOut) {
+      showToast('Insights approved & signed. You can now send the PDF to the patient.', 'success');
+    }
+    return approvedOut;
+  };
+
+  const sendClinicVisitPdfToPatient = (
+    reportId: string,
+    channel: ClinicDeliveryChannel,
+    recipientContact?: string
+  ): boolean => {
+    const ts = formatCurrentTimestamp();
+    let sentOk = false;
+
+    setState((prev) => {
+      const list = prev.clinicVisitRecordings ?? [];
+      const target = list.find((r) => r.id === reportId);
+      if (!target) return prev;
+      if (target.status !== 'Approved' && target.status !== 'Sent to Patient') {
+        return prev;
+      }
+
+      const senderName =
+        prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ??
+        prev.users.find((u) => u.role === 'doctor')?.name ??
+        'Dr. Ananya Deshmukh';
+      const patient = prev.patients.find((p) => p.id === target.patientId);
+      const contact =
+        recipientContact?.trim() ||
+        (channel === 'Simulated Email'
+          ? patient?.email ?? 'patient@tracecare.demo'
+          : channel === 'Simulated SMS Notification'
+          ? patient?.phone ?? '+91 —'
+          : `${target.patientName} · TraceCare Portal`);
+
+      const docId = target.sourceDocumentId ?? `doc-cvr-${target.id}`;
+      const hash = target.verificationHash ?? buildClinicReportHash(target);
+      const updatedReport: ClinicVisitInsightReport = {
+        ...target,
+        status: 'Sent to Patient',
+        sentAt: ts,
+        sentBy: senderName,
+        deliveryChannel: channel,
+        recipientContact: contact,
+        verificationHash: hash,
+        sourceDocumentId: docId,
+      };
+
+      const newDoc: SourceDocument = {
+        id: docId,
+        patientId: target.patientId,
+        title: `Doctor-Approved Visit Insights PDF: ${target.visitDate}`,
+        type: 'Visit Note',
+        date: target.visitDate,
+        author: `${senderName} (Verified from Clinic Recording)`,
+        facility: 'TraceCare Multispecialty Clinic',
+        pages: 1,
+        verified: true,
+        fullText: [
+          {
+            pageOrTime: 'p.1',
+            heading: target.title,
+            content: [
+              `Executive Summary: ${target.executiveSummary}`,
+              `In Simple Words: ${target.patientFriendlySummary}`,
+              `Key Symptoms: ${target.symptomsAndConcerns.join(' | ')}`,
+              `Medications Discussed: ${target.medicationsDiscussed.join(' | ')}`,
+              `Safety & Allergy Alerts: ${target.safetyAndAllergyAlerts.join(' | ')}`,
+              `Action Plan: ${target.actionPlan.join(' | ')}`,
+              `Follow-Up Tests: ${target.followUpTests.join(' | ') || 'None specified'}`,
+              `Lifestyle Guidance: ${target.lifestyleGuidance.join(' | ')}`,
+              target.doctorNotes ? `Doctor Notes: ${target.doctorNotes}` : '',
+              `Verification Hash: ${hash}`,
+            ]
+              .filter(Boolean)
+              .join('\n\n'),
+          },
+        ],
+      };
+
+      const evt: TimelineEvent = {
+        id: `tl-cvr-sent-${Date.now()}`,
+        patientId: target.patientId,
+        date: ts.split(' ')[0],
+        time: ts.split(' ').slice(1).join(' '),
+        type: 'visit',
+        title: 'Clinic Visit Insights PDF Sent to Patient',
+        summary: `Approved by ${target.reviewedBy ?? senderName} and delivered via ${channel} (${contact}). Hash: ${hash}.`,
+        actor: senderName,
+        sourceId: docId,
+        citationLabel: '[Visit Insights PDF, p.1]',
+        highlightSnippet: target.actionPlan[0]?.slice(0, 60),
+      };
+
+      const nextDocs = [
+        newDoc,
+        ...prev.documents.filter((d) => d.id !== docId),
+      ];
+
+      sentOk = true;
+      return {
+        ...prev,
+        clinicVisitRecordings: list.map((r) => (r.id === reportId ? updatedReport : r)),
+        documents: nextDocs,
+        timeline: [evt, ...prev.timeline],
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Visit Insights PDF Sent to Patient',
+            'Clinic Recording',
+            `Delivered "${target.title}" via ${channel} to ${contact} (hash ${hash}).`,
+            'success',
+            target.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+
+    if (!sentOk) {
+      showToast('Please approve the insights before sending the PDF to the patient.', 'warning');
+      return false;
+    }
+
+    showToast(`PDF insights sent to patient via ${channel}.`, 'success');
+    return true;
+  };
+
+  const deleteClinicVisitRecording = (reportId: string) => {
+    setState((prev) => {
+      const list = prev.clinicVisitRecordings ?? [];
+      const target = list.find((r) => r.id === reportId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        clinicVisitRecordings: list.filter((r) => r.id !== reportId),
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            'Clinic Recording Deleted',
+            'Clinic Recording',
+            `Removed "${target.title}" (${target.status}).`,
+            'warning',
+            target.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast('Recording removed from history.', 'info');
   };
 
   return (
@@ -2505,6 +2781,10 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         addScannedReport,
         reviewScannedReport,
         deleteScannedReport,
+        saveClinicVisitRecording,
+        approveClinicVisitReport,
+        sendClinicVisitPdfToPatient,
+        deleteClinicVisitRecording,
       }}
     >
       {children}

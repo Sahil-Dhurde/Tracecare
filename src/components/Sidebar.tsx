@@ -13,6 +13,7 @@ import {
   MessageSquareText,
   Mic,
   Pill,
+  Radio,
   ScanLine,
   ShieldCheck,
   Sparkles,
@@ -43,6 +44,7 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({
     setActivePatientId,
     reminders,
     scannedReports,
+    clinicVisitRecordings,
   } = useTraceCare();
 
   const [apiHealth, setApiHealth] =
@@ -80,6 +82,10 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({
       (currentRole !== 'patient' || r.patientId === activePatient.id)
   ).length;
 
+  const pendingRecordingReviews = (clinicVisitRecordings ?? []).filter(
+    (r) => r.status === 'Pending Doctor Review' || r.status === 'Draft'
+  ).length;
+
   const lowStockCount = activePatient.adherenceChecklist.filter(
     (d) =>
       typeof d.pillsRemaining === 'number' &&
@@ -102,6 +108,16 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({
       to: '/summary',
       label: 'AI Clinical Summary',
       icon: Sparkles,
+    },
+    {
+      to: '/recording',
+      label: 'Clinic Recording',
+      icon: Radio,
+      badge:
+        pendingRecordingReviews > 0
+          ? pendingRecordingReviews
+          : undefined,
+      badgeTone: 'amber',
     },
     {
       to: '/consultation',
