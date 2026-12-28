@@ -7,7 +7,7 @@ Implements the complete **WCE Hackathon 2027 (Team CodeMedics)** backend archite
 - **AI & Voice:**
   - `POST /api/voice/transcribe` — Consent-gated Whisper + diarization (`faster-whisper` when installed, fallback otherwise) with **DPDP immediate raw-audio deletion**
   - `POST /api/ocr/scan` & `POST /api/ocr/vlm-fallback` — Layout OCR + low-confidence flagging + VLM fallback recovery
-  - `POST /api/rag/query` — **Patient-scoped, ID-filtered RAG** (`WHERE patient_id = :pid`) with optional `OPENAI_API_KEY` LLM synthesis
+  - `POST /api/rag/query` — **Patient-scoped, ID-filtered RAG** (`WHERE patient_id = :pid`) with optional `GEMINI_API_KEY` LLM synthesis
   - `GET /api/safety/rules/{patient_id}` — Deterministic **SQL dose-conflict & allergy cross-reactivity** rules
 - **Safety:** Salted **PBKDF2-SHA256** hashing, HS256 JWT **RBAC** login, **6-digit 2FA OTP**, brute-force lockout, **PII masking**, and persisted **audit logs**.
 
@@ -52,10 +52,10 @@ This starts:
 
 ---
 
-## Optional Real AI Models (Whisper + Tesseract + OpenAI)
+## Optional Real AI Models (Whisper + Tesseract + Gemini)
 
 ```powershell
 pip install -r requirements-ai.txt
 ```
 
-Set `OPENAI_API_KEY` in `backend/.env` (copy from `backend/.env.example`) to enable live LLM synthesis inside `POST /api/rag/query`.
+Set `GEMINI_API_KEY` in `backend/.env` (copy from `backend/.env.example`) to enable live Gemini synthesis inside `POST /api/rag/query`, appointment categorization, and pre-visit triage.

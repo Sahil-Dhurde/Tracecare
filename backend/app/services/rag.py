@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any, Dict, List
 
-import httpx
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..models import DocumentChunk, Patient
+from .gemini_triage import _is_gemini_available
+
+logger = logging.getLogger(__name__)
 
 STOP_WORDS = {
     "the", "is", "are", "was", "were", "what", "how", "for", "and", "with", "this", "that",
@@ -30,35 +33,35 @@ def _score_chunk(query_tokens: List[str], chunk_text: str) -> int:
     return min(98, int(round(48 + ratio * 48)))
 
 
-def _call_optional_llm(query: str, chunks: List[Dict[str, Any]], patient_name: str) -> str | None:
-    if not settings.OPENAI_API_KEY:
+def _call_optional_gemini(query: str, chunks: List[Dict[str, Any]], patient_name: str) -> str | None:
+    if not _is_gemini_available():
         return None
+
     context = "\n\n".join(
         f"[{c['doc_type']}, {c['page_or_time']}] ({c['doc_title']}): {c['content']}" for c in chunks
     )
-    prompt = (
-        f"You are TraceCare's clinical documentation copilot for {patient_name}. "
-        f"Answer strictly using the cited chunks below. Cite every clinical statement using [Doc Type, page/time]. "
-        f"Never diagnose or suggest dose changes. If evidence is missing, state insufficient evidence.\n\n"
-        f"Sources:\n{context}\n\nQuestion: {query}"
-    )
+    prompt = f"Sources:\n{context}\n\nQuestion: {query}"
+
     try:
-        resp = httpx.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
-            json={
-                "model": settings.OPENAI_MODEL,
-                "temperature": 0.1,
-                "messages": [{"role": "user", "content": prompt}],
-            },
-            timeout=15.0,
+        from google import genai
+
+        client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        interaction = client.interactions.create(
+            model=settings.GEMINI_MODEL,
+            system_instruction=(
+                f"You are TraceCare's clinical documentation copilot for {patient_name}. "
+                "Answer strictly using the cited chunks provided. Cite every clinical statement "
+                "using [Doc Type, page/time]. Never diagnose or suggest dose changes. "
+                "If evidence is missing, state insufficient evidence."
+            ),
+            input=prompt,
+            store=False,
         )
-        if resp.status_code == 200:
-            data = resp.json()
-            return data["choices"][0]["message"]["content"].strip()
-    except Exception:
+        text = (interaction.output_text or "").strip()
+        return text or None
+    except Exception as exc:
+        logger.warning("Gemini RAG synthesis failed: %s", exc)
         return None
-    return None
 
 
 def query_patient_rag(db: Session, patient_id: str, query: str, top_k: int = 3) -> Dict[str, Any]:
@@ -115,7 +118,7 @@ def query_patient_rag(db: Session, patient_id: str, query: str, top_k: int = 3) 
             "chunks": [],
         }
 
-    llm_answer = _call_optional_llm(query, top_chunks, pname)
+    llm_answer = _call_optional_gemini(query, top_chunks, pname)
     answer_text = llm_answer or " ".join(
         f"{c['content']} {c['citation_label']}" for c in top_chunks[:2]
     )
@@ -124,7 +127,7 @@ def query_patient_rag(db: Session, patient_id: str, query: str, top_k: int = 3) 
         "patient_id": patient_id,
         "mrn": mrn,
         "engine": (
-            f"openai:{settings.OPENAI_MODEL}"
+            f"gemini:{settings.GEMINI_MODEL}"
             if llm_answer
             else ("pgvector-sql" if settings.is_postgres else "sqlite-scoped-tf-rag")
         ),
