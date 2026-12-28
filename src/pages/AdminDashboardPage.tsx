@@ -175,7 +175,7 @@ export const AdminDashboardPage: React.FC = () => {
               onClick={() => setTab(item.id)}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                 active
-                  ? 'border-slate-900 bg-slate-900 text-white'
+                  ? 'border-slate-900 bg-navy-900 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
@@ -192,8 +192,8 @@ export const AdminDashboardPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
             <h2 className="text-base font-bold text-slate-900">Access &amp; Action Audit Logs</h2>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
                 <input
                   value={auditQuery}
                   onChange={(e) => setAuditQuery(e.target.value)}
@@ -316,7 +316,7 @@ export const AdminDashboardPage: React.FC = () => {
                         className="inline-flex items-center gap-1 hover:text-teal-700 hover:underline"
                       >
                         {apt.patientName} ({apt.patientMrn})
-                        <ExternalLink className="h-3 w-3 text-slate-400" />
+                        <ExternalLink className="h-3 w-3 text-slate-500" />
                       </button>
                     </td>
                     <td className="px-4 py-3">

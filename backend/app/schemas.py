@@ -75,3 +75,36 @@ class PatientCreateRequest(BaseModel):
     email: str = ""
     primary_condition: str
     allergy: Optional[str] = None
+
+
+class DoctorSummaryInput(BaseModel):
+    id: str
+    name: str
+    category: str
+    specialization: str
+    keywords: List[str] = []
+
+
+class AppointmentCategorizeRequest(BaseModel):
+    user_input: str = Field(..., min_length=2)
+    language: str = "en"
+    doctors: List[DoctorSummaryInput] = []
+
+
+class AppointmentTriageRequest(BaseModel):
+    patient_id: str
+    patient_name: str = ""
+    age: Optional[int] = None
+    sex: Optional[str] = None
+    conditions: List[str] = []
+    allergies: List[str] = []
+    medications: List[str] = []
+    conflicts: List[str] = []
+    latest_vitals: Optional[str] = None
+    previous_consultations: List[str] = []
+    symptom_description: str = Field(..., min_length=2)
+    duration: str = "Not specified"
+    doctor_category: str = "Allopathy"
+    doctor_name: str = ""
+    uploaded_file_name: Optional[str] = None
+    uploaded_file_excerpt: Optional[str] = None

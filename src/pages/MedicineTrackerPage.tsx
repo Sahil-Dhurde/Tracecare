@@ -457,8 +457,8 @@ export const MedicineTrackerPage: React.FC = () => {
               <Pill className="h-4 w-4 text-teal-600" />
               Add Medicine &amp; Pharmacy Pack Details
             </h3>
-            <button type="button" onClick={() => setShowAddDose(false)} className="rounded-lg p-1 hover:bg-slate-100">
-              <X className="h-4 w-4 text-slate-500" />
+            <button type="button" aria-label="Close add medicine form" onClick={() => setShowAddDose(false)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-slate-100">
+              <X className="h-4 w-4 text-slate-600" />
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -706,7 +706,7 @@ export const MedicineTrackerPage: React.FC = () => {
                     onClick={() => requestRefillReminder(activePatient.id, dose.label)}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold inline-flex items-center gap-1 ${
                       estimate.urgency === 'critical'
-                        ? 'bg-rose-600 text-white hover:bg-rose-500'
+                        ? 'bg-rose-600 text-white hover:bg-rose-600'
                         : 'border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
                     }`}
                   >
@@ -727,12 +727,12 @@ export const MedicineTrackerPage: React.FC = () => {
               <div className="flex items-center gap-5">
                 <div className="relative h-28 w-28 shrink-0">
                   <svg className="h-28 w-28 -rotate-90" viewBox="0 0 112 112">
-                    <circle cx="56" cy="56" r={ringR} stroke="#EEF0F8" strokeWidth="10" fill="none" />
+                    <circle cx="56" cy="56" r={ringR} stroke="#EBF1F0" strokeWidth="10" fill="none" />
                     <circle
                       cx="56"
                       cy="56"
                       r={ringR}
-                      stroke={adherencePct >= 75 ? '#188F71' : adherencePct >= 40 ? '#4457D4' : '#D98422'}
+                      stroke={adherencePct >= 75 ? '#16794C' : adherencePct >= 40 ? '#0F6D64' : '#B8710B'}
                       strokeWidth="10"
                       strokeLinecap="round"
                       fill="none"
@@ -795,11 +795,11 @@ export const MedicineTrackerPage: React.FC = () => {
               <div className="h-32 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={activePatient.adherenceSeries} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E0E4F1" vertical={false} />
-                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#606891' }} axisLine={false} tickLine={false} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#606891' }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#C5CBE0', fontSize: 12 }} />
-                    <Bar dataKey="percent" name="Adherence %" fill="#4457D4" radius={[6, 6, 0, 0]} maxBarSize={26} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DCE4E2" vertical={false} />
+                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#4D6366' }} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#4D6366' }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#C0CECB', fontSize: 12 }} />
+                    <Bar dataKey="percent" name="Adherence %" fill="#0F6D64" radius={[6, 6, 0, 0]} maxBarSize={26} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -856,7 +856,7 @@ export const MedicineTrackerPage: React.FC = () => {
 
               <div className="grid grid-cols-7 gap-2">
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                  <span key={d} className="text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span key={d} className="text-center text-[10px] font-bold uppercase tracking-wider text-slate-500">
                     {d}
                   </span>
                 ))}
@@ -1044,7 +1044,7 @@ export const MedicineTrackerPage: React.FC = () => {
                             <div
                               className={`h-full rounded-full transition-all ${
                                 estimate.urgency === 'critical'
-                                  ? 'bg-rose-500'
+                                  ? 'bg-rose-600'
                                   : estimate.urgency === 'soon'
                                   ? 'bg-amber-500'
                                   : 'bg-emerald-500'
@@ -1152,6 +1152,22 @@ export const MedicineTrackerPage: React.FC = () => {
                             {item.dosageNote && (
                               <p className="text-[11px] text-slate-600 mt-1">{item.dosageNote}</p>
                             )}
+                            {(item.startDate || item.prescribedBy) && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                                {item.startDate && (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-1.5 py-0.5 font-semibold text-teal-800">
+                                    <Calendar className="h-2.5 w-2.5" />
+                                    {item.startDate}
+                                    {item.endDate ? ` → ${item.endDate}` : ' (Ongoing)'}
+                                  </span>
+                                )}
+                                {item.prescribedBy && (
+                                  <span className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-semibold text-slate-600">
+                                    Rx: {item.prescribedBy}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             <StatusBadge
@@ -1170,7 +1186,7 @@ export const MedicineTrackerPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => removeAdherenceDose(activePatient.id, item.id)}
-                              className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
                               title="Remove dose"
                             >
                               <Trash2 className="h-3.5 w-3.5" />

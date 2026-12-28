@@ -227,8 +227,8 @@ export const AiSummaryPage: React.FC = () => {
                     </div>
                     {fact.previousValue && fact.currentValue && (
                       <div className="text-xs text-slate-700 font-medium">
-                        <span className="line-through text-slate-400">{fact.previousValue}</span>
-                        <span className="mx-1.5 text-slate-400">→</span>
+                        <span className="line-through text-slate-500">{fact.previousValue}</span>
+                        <span className="mx-1.5 text-slate-500">→</span>
                         <span className="font-bold text-slate-900">{fact.currentValue}</span>
                       </div>
                     )}
@@ -332,15 +332,15 @@ export const AiSummaryPage: React.FC = () => {
 
       {/* Export / Preview Modal */}
       {exportOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={() => setExportOpen(false)}>
-          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl bg-white shadow-2xl border border-slate-200" onClick={(e) => e.stopPropagation()}>
+        <div role="dialog" aria-modal="true" aria-label="Export Clinical Summary Preview" className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/55 p-4" onClick={() => setExportOpen(false)}>
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-popover border border-slate-200" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 no-print">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Export Clinical Summary Preview</h2>
                 <p className="text-xs text-slate-500">Synthetic presentation draft — requires physician verification</p>
               </div>
-              <button onClick={() => setExportOpen(false)} className="rounded-lg p-1.5 hover:bg-slate-100">
-                <X className="h-5 w-5 text-slate-500" />
+              <button type="button" aria-label="Close export preview" onClick={() => setExportOpen(false)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-100">
+                <X className="h-5 w-5 text-slate-600" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-6 space-y-4 text-sm">

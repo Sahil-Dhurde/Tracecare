@@ -26,6 +26,8 @@ from .models import (
     User,
 )
 from .schemas import (
+    AppointmentCategorizeRequest,
+    AppointmentTriageRequest,
     AuditCreateRequest,
     ConflictVerifyRequest,
     ConsentUpdateRequest,
@@ -48,6 +50,11 @@ from .security import (
     verify_password,
 )
 from .seed import seed_database
+from .services.gemini_triage import (
+    categorize_doctors_with_gemini,
+    gemini_status,
+    triage_appointment_with_gemini,
+)
 from .services.rag import query_patient_rag
 from .services.rules import evaluate_sql_rules
 from .services.voice_ocr import (
@@ -162,6 +169,7 @@ def health(db: Session = Depends(get_db)) -> Dict[str, Any]:
         "database": "postgresql" if settings.is_postgres else "sqlite-fallback",
         "pgvector_enabled": PGVECTOR_ENABLED,
         "dpdp_delete_raw_audio": settings.DPDP_DELETE_RAW_AUDIO,
+        **gemini_status(),
         "llm_configured": bool(settings.OPENAI_API_KEY),
         "ai_modules": check_ai_capabilities(),
         "counts": {
@@ -579,6 +587,33 @@ def retry_reminder(reminder_id: str, db: Session = Depends(get_db)) -> Dict[str,
     db.commit()
     _audit(db, "System", "System", r.patient_id, "Follow-Up Reminders", "Reminder Retry Succeeded", f"{r.title} (attempt #{r.retry_count})", "success")
     return {"id": r.id, "retry_count": r.retry_count, "delivery_status": r.delivery_status}
+
+
+# ── Gemini AI Appointment Categorization & Triage ────────────────────────────
+@app.post("/api/appointments/categorize")
+def appointment_categorize(payload: AppointmentCategorizeRequest) -> Dict[str, Any]:
+    return categorize_doctors_with_gemini(
+        user_input=payload.user_input,
+        language=payload.language,
+        doctors=[d.model_dump() for d in payload.doctors],
+    )
+
+
+@app.post("/api/appointments/triage")
+def appointment_triage(payload: AppointmentTriageRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    res = triage_appointment_with_gemini(payload.model_dump())
+    engine_label = f"Gemini ({res.get('model')})" if res.get("used_gemini") else "Local Fallback Needed"
+    _audit(
+        db,
+        "Gemini Triage Service",
+        "System",
+        payload.patient_id,
+        "Appointment Booking",
+        "Pre-Visit AI Triage Requested",
+        f"Doctor: {payload.doctor_name or payload.doctor_category} | Engine: {engine_label}",
+        "success" if res.get("used_gemini") else "info",
+    )
+    return res
 
 
 # ── Audit Logs ───────────────────────────────────────────────────────────────

@@ -2,7 +2,6 @@ import React from 'react';
 import { CheckCircle2, ShieldAlert, Calendar, UserCheck } from 'lucide-react';
 import { useTraceCare } from '../context/TraceCareContext';
 import { StatusBadge } from './StatusBadge';
-import { TiltCard } from './TiltCard';
 
 export const PatientBanner: React.FC<{ actions?: React.ReactNode }> = ({ actions }) => {
   const { activePatient, conflicts, consents } = useTraceCare();
@@ -12,39 +11,35 @@ export const PatientBanner: React.FC<{ actions?: React.ReactNode }> = ({ actions
   const consent = consents[activePatient.id];
 
   return (
-    <TiltCard
-      intensity={2.4}
-      lift={4}
-      className="tc-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-4"
-    >
+    <div className="tc-card px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-3.5 min-w-0">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-sm font-bold text-white tc-avatar-3d">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-navy-900 text-sm font-bold text-white">
           {activePatient.avatarInitials}
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-bold text-slate-900 truncate">{activePatient.name}</h2>
-            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+            <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
               {activePatient.mrn}
             </span>
-            <span className="text-xs text-slate-600">
+            <span className="text-xs text-slate-600 tabular-nums">
               {activePatient.age}y · {activePatient.sex} · Blood {activePatient.bloodGroup}
             </span>
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600">
             <span className="inline-flex items-center gap-1">
               <UserCheck className="h-3.5 w-3.5 text-teal-600" />
               {activePatient.primaryPhysician}
             </span>
-            <span className="text-slate-300">|</span>
-            <span className="inline-flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5 text-slate-400" />
+            <span className="text-slate-500" aria-hidden="true">|</span>
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <Calendar className="h-3.5 w-3.5 text-slate-500" />
               Last: {activePatient.lastVisitDate}
             </span>
             {activePatient.allergies.length > 0 && (
               <>
-                <span className="text-slate-300">|</span>
-                <span className="inline-flex items-center gap-1 font-medium text-rose-700">
+                <span className="text-slate-500" aria-hidden="true">|</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
                   <ShieldAlert className="h-3.5 w-3.5" />
                   Allergy: {activePatient.allergies.map((a) => a.substance).join(', ')}
                 </span>
@@ -69,11 +64,11 @@ export const PatientBanner: React.FC<{ actions?: React.ReactNode }> = ({ actions
         )}
         {actions}
         {openConflicts === 0 && conflicts.some((c) => c.patientId === activePatient.id) && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-            <CheckCircle2 className="h-3 w-3" /> Conflicts Reviewed
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Conflicts Reviewed
           </span>
         )}
       </div>
-    </TiltCard>
+    </div>
   );
 };

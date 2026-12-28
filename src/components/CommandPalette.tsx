@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BellRing,
+  CalendarPlus,
   ClipboardCheck,
   FileHeart,
   FileText,
@@ -101,6 +102,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           to: '/safety',
           icon: AlertTriangle,
           clinicianOnly: true,
+        },
+        {
+          label: 'Book Appointment',
+          hint: 'AI-categorized doctor booking (Allopathy, Homeopathy, Ayurvedic)',
+          to: '/appointments',
+          icon: CalendarPlus,
+          clinicianOnly: false,
         },
         {
           label: 'Patient Portal',
@@ -217,7 +225,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/45 pt-20 px-4 backdrop-blur-[3px] no-print"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-navy-900/45 pt-20 px-4 backdrop-blur-[3px] no-print"
       onClick={onClose}
     >
       <div
@@ -232,12 +240,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search patients, pages, MRN, or clinical documents..."
-            className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none"
           />
 
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
             aria-label="Close quick jump"
           >
             <X className="h-4 w-4" />
@@ -247,7 +255,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div className="max-h-[420px] overflow-y-auto p-3 space-y-4">
           {matchedPatients.length > 0 && (
             <div className="space-y-1">
-              <p className="px-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              <p className="px-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
                 Patients
               </p>
 
@@ -262,7 +270,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-teal-50/80 transition-colors"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white tc-icon-3d">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-navy-900 text-xs font-bold text-white tc-icon-3d">
                       {p.avatarInitials}
                     </span>
 
@@ -285,7 +293,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
           {matchedPages.length > 0 && (
             <div className="space-y-1">
-              <p className="px-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              <p className="px-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
                 Workspace Modules
               </p>
 
@@ -317,7 +325,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       </div>
                     </div>
 
-                    <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                    <ArrowRight className="h-3.5 w-3.5 text-slate-500" />
                   </button>
                 );
               })}
@@ -326,7 +334,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
           {matchedDocs.length > 0 && (
             <div className="space-y-1">
-              <p className="px-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              <p className="px-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
                 Source Documents
               </p>
 

@@ -341,7 +341,7 @@ export const AskRecordPage: React.FC = () => {
                   <div
                     className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                       m.sender === 'user'
-                        ? 'bg-slate-900 text-white rounded-br-sm'
+                        ? 'bg-navy-900 text-white rounded-br-sm'
                         : m.insufficientEvidence
                         ? 'border border-amber-300 bg-amber-50 text-amber-950 rounded-bl-sm'
                         : 'border border-slate-200 bg-slate-50 text-slate-800 rounded-bl-sm'
@@ -361,7 +361,7 @@ export const AskRecordPage: React.FC = () => {
                         ))}
                       </div>
                     )}
-                    <p className="mt-1.5 text-[10px] text-slate-400">{m.timestamp}</p>
+                    <p className="mt-1.5 text-[10px] text-slate-500">{m.timestamp}</p>
                   </div>
                 </div>
               ))}

@@ -554,7 +554,7 @@ export const AskHealthHistoryPage: React.FC = () => {
                     {sec.title}
                   </h3>
                   {sec.items.length === 0 ? (
-                    <p className="text-xs italic text-slate-400">
+                    <p className="text-xs italic text-slate-500">
                       No entries recorded in this 6-month window.
                     </p>
                   ) : (
@@ -564,7 +564,7 @@ export const AskHealthHistoryPage: React.FC = () => {
                           <span>
                             • {item.text}
                             {item.date && (
-                              <span className="ml-1.5 text-[11px] text-slate-400">({item.date})</span>
+                              <span className="ml-1.5 text-[11px] text-slate-500">({item.date})</span>
                             )}
                           </span>
                           {item.citation && (
@@ -738,7 +738,7 @@ export const AskHealthHistoryPage: React.FC = () => {
 
                       {msg.sources && msg.sources.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1">
                             Sources:
                           </span>
                           {msg.sources.map((src, idx) =>
@@ -764,7 +764,7 @@ export const AskHealthHistoryPage: React.FC = () => {
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between pt-1 text-[10px] text-slate-400">
+                      <div className="flex items-center justify-between pt-1 text-[10px] text-slate-500">
                         <span>{msg.timestamp}</span>
                         <button
                           type="button"
@@ -863,7 +863,7 @@ export const AskHealthHistoryPage: React.FC = () => {
 
           {!hasEnoughChartData ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center space-y-2">
-              <TrendingUp className="h-6 w-6 text-slate-400 mx-auto" />
+              <TrendingUp className="h-6 w-6 text-slate-500 mx-auto" />
               <p className="text-xs font-bold text-slate-700">
                 Insufficient Historical Data for Charts
               </p>
@@ -875,13 +875,13 @@ export const AskHealthHistoryPage: React.FC = () => {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#DCE4E2" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#4D6366' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#4D6366' }} />
                   <Tooltip
                     contentStyle={{
                       borderRadius: '12px',
-                      borderColor: '#cbd5e1',
+                      borderColor: '#C0CECB',
                       fontSize: '12px',
                     }}
                   />
@@ -891,7 +891,7 @@ export const AskHealthHistoryPage: React.FC = () => {
                       type="monotone"
                       dataKey="fastingGlucose"
                       name="Fasting Glucose (mg/dL)"
-                      stroke="#4457D4"
+                      stroke="#0F6D64"
                       strokeWidth={2.5}
                       dot={{ r: 4 }}
                     />
@@ -902,7 +902,7 @@ export const AskHealthHistoryPage: React.FC = () => {
                         type="monotone"
                         dataKey="systolicBp"
                         name="Systolic BP (mmHg)"
-                        stroke="#CF4970"
+                        stroke="#BE2A44"
                         strokeWidth={2.5}
                         dot={{ r: 4 }}
                       />
@@ -910,7 +910,7 @@ export const AskHealthHistoryPage: React.FC = () => {
                         type="monotone"
                         dataKey="diastolicBp"
                         name="Diastolic BP (mmHg)"
-                        stroke="#188F71"
+                        stroke="#16794C"
                         strokeWidth={2.5}
                         dot={{ r: 4 }}
                       />
@@ -921,7 +921,7 @@ export const AskHealthHistoryPage: React.FC = () => {
                       type="monotone"
                       dataKey="hba1c"
                       name="HbA1c (%)"
-                      stroke="#D98422"
+                      stroke="#B8710B"
                       strokeWidth={2.5}
                       dot={{ r: 4 }}
                     />
@@ -931,7 +931,7 @@ export const AskHealthHistoryPage: React.FC = () => {
                       type="monotone"
                       dataKey="weightKg"
                       name="Weight (kg)"
-                      stroke="#188F71"
+                      stroke="#16794C"
                       strokeWidth={2.5}
                       dot={{ r: 4 }}
                     />
@@ -963,7 +963,7 @@ export const AskHealthHistoryPage: React.FC = () => {
 
         {comparableReports.length < 2 ? (
           <div className="p-8 text-center space-y-2">
-            <GitCompareArrows className="h-6 w-6 text-slate-400 mx-auto" />
+            <GitCompareArrows className="h-6 w-6 text-slate-500 mx-auto" />
             <p className="text-xs font-bold text-slate-700">
               {comparableReports.length === 1
                 ? 'Only one comparable report is available for this patient.'
@@ -1046,10 +1046,10 @@ export const AskHealthHistoryPage: React.FC = () => {
                         >
                           <td className="px-4 py-3 font-bold text-slate-900">{row.testName}</td>
                           <td className="px-3 py-3 font-mono font-semibold text-slate-800">
-                            {row.previousValue ?? <span className="italic text-slate-400 font-sans font-normal">Missing</span>}
+                            {row.previousValue ?? <span className="italic text-slate-500 font-sans font-normal">Missing</span>}
                           </td>
                           <td className="px-3 py-3 font-mono font-semibold text-slate-900">
-                            {row.latestValue ?? <span className="italic text-slate-400 font-sans font-normal">Missing</span>}
+                            {row.latestValue ?? <span className="italic text-slate-500 font-sans font-normal">Missing</span>}
                           </td>
                           <td className="px-3 py-3 text-slate-600">
                             {row.unitMismatch
@@ -1058,7 +1058,7 @@ export const AskHealthHistoryPage: React.FC = () => {
                           </td>
                           <td className="px-3 py-3 text-slate-600">
                             {row.latestRange ?? row.previousRange ?? (
-                              <span className="italic text-slate-400">Not stated</span>
+                              <span className="italic text-slate-500">Not stated</span>
                             )}
                           </td>
                           <td className="px-3 py-3 font-mono font-bold text-slate-800">
@@ -1289,12 +1289,15 @@ export const AskHealthHistoryPage: React.FC = () => {
       {/* Doctor Share Consent Modal */}
       {shareModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-[2px]"
           onClick={() => setShareModalOpen(false)}
         >
           <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="Review and consent before sharing"
             onSubmit={handleConfirmShare}
-            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl tc-fade-up"
+            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-popover tc-fade-up"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4">
@@ -1309,8 +1312,9 @@ export const AskHealthHistoryPage: React.FC = () => {
               </div>
               <button
                 type="button"
+                aria-label="Close share modal"
                 onClick={() => setShareModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-900"
               >
                 <X className="h-4 w-4" />
               </button>

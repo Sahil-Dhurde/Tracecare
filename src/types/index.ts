@@ -24,6 +24,14 @@ export interface Allergy {
   highlightSnippet?: string;
 }
 
+export type DoseTimeOfDay = 'Morning' | 'Afternoon' | 'Evening' | 'Night';
+export type MealTiming = 'Before Meal' | 'After Meal' | 'With Food' | 'Empty Stomach';
+
+export interface MedicationDoseSlot {
+  timeOfDay: DoseTimeOfDay;
+  exactTime: string;
+}
+
 export interface Medication {
   id: string;
   name: string;
@@ -32,11 +40,17 @@ export interface Medication {
   route: string;
   status: 'Active' | 'Conflict' | 'Verified' | 'Discontinued';
   startedDate: string;
+  endDate?: string;
   prescriber: string;
   sourceId: string;
   citationLabel: string;
   highlightSnippet?: string;
   adherenceTakenToday?: boolean;
+  doseSlots?: MedicationDoseSlot[];
+  dosesPerDay?: number;
+  mealTiming?: MealTiming;
+  instructions?: string;
+  appointmentId?: string;
 }
 
 export interface SourceDocument {
@@ -102,6 +116,62 @@ export interface PreviousConsultation {
   highlightSnippet: string;
 }
 
+export type DoctorCategory =
+  | 'Allopathy'
+  | 'Homeopathy'
+  | 'Ayurvedic'
+  | 'Naturopathy'
+  | 'Physiotherapy';
+
+export interface DoctorProfile {
+  id: string;
+  userId?: string;
+  name: string;
+  category: DoctorCategory;
+  specialization: string;
+  qualifications: string;
+  experienceYears: number;
+  languages: string[];
+  room: string;
+  department: string;
+  avatarInitials: string;
+  bio: string;
+  consultationFeeInr: number;
+  availableDays: string[];
+  timeSlots: string[];
+  keywords: string[];
+}
+
+export type AppointmentUrgency = 'Urgent' | 'Today';
+
+export interface AppointmentReportFactor {
+  label: string;
+  detail: string;
+  citation?: CitationRef;
+}
+
+export interface AppointmentReport {
+  id: string;
+  generatedAt: string;
+  aiEngine: 'Gemini API' | 'Local Clinical Rules (Fallback)';
+  aiModel?: string;
+  symptomDescription: string;
+  inputMethod: 'Voice (Live)' | 'Voice (Simulated)' | 'Text';
+  duration: string;
+  uploadedFileName?: string;
+  uploadedFileExcerpt?: string;
+  uploadedDocumentId?: string;
+  predictedCause: string;
+  causeConfidence: 'High' | 'Moderate' | 'Preliminary';
+  treatmentNeeded: AppointmentUrgency;
+  urgencyReasons: string[];
+  matchedHistoryFactors: AppointmentReportFactor[];
+  recommendedQuestions: string[];
+  categoryMatched: DoctorCategory;
+  clinicalSummaryNote: string;
+  aiDisclaimer: string;
+}
+
 export interface Appointment {
   id: string;
   patientId: string;
@@ -111,9 +181,16 @@ export interface Appointment {
   time: string;
   type: string;
   clinician: string;
+  doctorId?: string;
+  doctorCategory?: DoctorCategory;
   room: string;
   status: 'Checked In' | 'In Consultation' | 'Scheduled' | 'Completed' | 'Pending Review';
   reason: string;
+  duration?: string;
+  inputMethod?: 'Voice (Live)' | 'Voice (Simulated)' | 'Text';
+  urgency?: AppointmentUrgency;
+  uploadedDocumentId?: string;
+  report?: AppointmentReport;
 }
 
 export interface HealthMeasurement {
@@ -136,8 +213,13 @@ export interface AdherenceDose {
   schedule: string;
   taken: boolean;
   status?: 'Pending' | 'Taken' | 'Skipped' | 'Snoozed';
-  timeOfDay?: 'Morning' | 'Afternoon' | 'Evening' | 'Night';
-  mealTiming?: 'Before Meal' | 'After Meal' | 'With Food' | 'Empty Stomach';
+  timeOfDay?: DoseTimeOfDay;
+  exactTime?: string;
+  mealTiming?: MealTiming;
+  startDate?: string;
+  endDate?: string;
+  prescribedBy?: string;
+  medicationId?: string;
   takenAt?: string;
   pillsRemaining?: number;
   refillThreshold?: number;
@@ -414,10 +496,6 @@ export interface HistoryTimelineEntry {
 
 export interface HistoryMetricPoint {
   key: string;
-export type ScannedLabFlag = 'Low' | 'High' | 'Normal' | 'Unverified';
-
-export interface ExtractedLabItem {
-  id: string;
   testName: string;
   value: string;
   numericValue?: number;
@@ -505,6 +583,17 @@ export interface SharedHistorySummary {
   status: 'Pending Doctor Review' | 'Reviewed';
   reviewedBy?: string;
   reviewedAt?: string;
+}
+
+export type ScannedLabFlag = 'Low' | 'High' | 'Normal' | 'Unverified';
+
+export interface ExtractedLabItem {
+  id: string;
+  testName: string;
+  value: string;
+  numericValue?: number;
+  unit?: string;
+  referenceRange?: string;
   flag: ScannedLabFlag;
   simpleExplanation?: string;
   rawLine: string;

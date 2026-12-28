@@ -48,7 +48,7 @@ export const SafetyConflictsPage: React.FC = () => {
           <button
             onClick={() => setScope('patient')}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-              scope === 'patient' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'
+              scope === 'patient' ? 'bg-navy-900 text-white' : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
             Active Patient
@@ -56,7 +56,7 @@ export const SafetyConflictsPage: React.FC = () => {
           <button
             onClick={() => setScope('all')}
             className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-              scope === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'
+              scope === 'all' ? 'bg-navy-900 text-white' : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
             All Clinic Conflicts ({conflicts.length})
