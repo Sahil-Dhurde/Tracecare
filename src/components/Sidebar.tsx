@@ -16,6 +16,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pill,
+  Radio,
   Presentation,
   ScanLine,
   Search,
@@ -60,6 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setActivePatientId,
     reminders,
     scannedReports,
+    clinicVisitRecordings,
     loginAsRole,
     securitySettings,
     showToast,
@@ -99,6 +101,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       (currentRole !== 'patient' || r.patientId === activePatient.id)
   ).length;
 
+  const pendingRecordingReviews = (clinicVisitRecordings ?? []).filter(
+    (r) => r.status === 'Pending Doctor Review' || r.status === 'Draft'
+  ).length;
+
   const lowStockCount = activePatient.adherenceChecklist.filter(
     (d) =>
       typeof d.pillsRemaining === 'number' &&
@@ -112,6 +118,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
       to: currentRole === 'patient' ? `/patients/${activePatient.id}` : '/records',
       label: 'Patient Records',
       icon: FileHeart,
+    },
+    {
+      to: '/summary',
+      label: 'AI Clinical Summary',
+      icon: Sparkles,
+    },
+    {
+      to: '/recording',
+      label: 'Clinic Recording',
+      icon: Radio,
+      badge:
+        pendingRecordingReviews > 0
+          ? pendingRecordingReviews
+          : undefined,
+      badgeTone: 'amber',
+    },
+    {
+      to: '/consultation',
+      label: 'Consultation Memory',
+      icon: Mic,
+    },
+    {
+      to: '/soap',
+      label: 'SOAP Notes',
+      icon: ClipboardCheck,
+    },
+    {
+      to: '/ask',
+      label: 'Ask Patient Record',
+      icon: MessageSquareText,
     },
     { to: '/summary', label: 'AI Summary', icon: Sparkles },
     { to: '/consultation', label: 'Consultation', icon: Mic },

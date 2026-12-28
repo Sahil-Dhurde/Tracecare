@@ -16,6 +16,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Download,
   FileScan,
   FileText,
   Languages,
@@ -40,9 +41,11 @@ import {
 } from 'lucide-react';
 import { useTraceCare } from '../context/TraceCareContext';
 import { PORTAL_I18N } from '../data/i18n';
-import { AdherenceDose, LanguageCode } from '../types';
+import { AdherenceDose, ClinicVisitInsightReport, LanguageCode } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { OcrScannerModal } from '../components/OcrScannerModal';
+import { ClinicVisitPdfModal } from '../components/ClinicVisitPdfModal';
+import { downloadClinicVisitPdf } from '../utils/pdfExport';
 import {
   createSpeechRecognition,
   extractDurationHint,
@@ -145,6 +148,8 @@ export const PatientPortalPage: React.FC = () => {
     addAdherenceDose,
     removeAdherenceDose,
     requestRefillReminder,
+    clinicVisitRecordings,
+    showToast,
   } = useTraceCare();
 
   const t = PORTAL_I18N[language];
@@ -153,6 +158,15 @@ export const PatientPortalPage: React.FC = () => {
   const [memoryQuery, setMemoryQuery] = useState('');
   const [elderMode, setElderMode] = useState(false);
   const [ocrOpen, setOcrOpen] = useState(false);
+  const [viewingVisitPdf, setViewingVisitPdf] = useState<ClinicVisitInsightReport | null>(null);
+
+  const sentVisitPdfs = useMemo(
+    () =>
+      (clinicVisitRecordings ?? []).filter(
+        (r) => r.patientId === activePatient.id && r.status === 'Sent to Patient'
+      ),
+    [clinicVisitRecordings, activePatient.id]
+  );
 
   // Enhanced Voice Intake State
   const [voiceActive, setVoiceActive] = useState(false);
@@ -1142,7 +1156,55 @@ export const PatientPortalPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="lg:col-span-7 tc-card p-6 space-y-3">
+          <div className="lg:col-span-7 tc-card p-6 space-y-4">
+            {sentVisitPdfs.length > 0 && (
+              <div className="space-y-2.5 pb-4 border-b border-slate-200">
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-teal-600" />
+                  Doctor-Approved Visit Insights PDFs ({sentVisitPdfs.length})
+                </h3>
+                <div className="space-y-2">
+                  {sentVisitPdfs.map((rec) => (
+                    <div
+                      key={rec.id}
+                      className="rounded-xl border border-teal-200 bg-teal-50/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">{rec.title}</p>
+                        <p className="text-[11px] text-slate-600">
+                          Approved by {rec.reviewedBy ?? activePatient.primaryPhysician} · Sent {rec.sentAt} · {rec.deliveryChannel}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setViewingVisitPdf(rec)}
+                          className="tc-btn-secondary py-1.5 px-3 text-xs"
+                        >
+                          Preview PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const fn = downloadClinicVisitPdf(
+                              rec,
+                              activePatient,
+                              rec.reviewedBy ?? activePatient.primaryPhysician
+                            );
+                            showToast(`Downloaded ${fn}`, 'success');
+                          }}
+                          className="tc-btn-primary py-1.5 px-3 text-xs"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Download
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <h3 className="text-base font-bold text-slate-900">{t.yourDocuments} ({myDocs.length})</h3>
             <div className="space-y-2.5">
               {myDocs.map((d) => (
@@ -1546,6 +1608,12 @@ export const PatientPortalPage: React.FC = () => {
       )}
 
       <OcrScannerModal open={ocrOpen} onClose={() => setOcrOpen(false)} />
+      <ClinicVisitPdfModal
+        open={Boolean(viewingVisitPdf)}
+        onClose={() => setViewingVisitPdf(null)}
+        report={viewingVisitPdf}
+        patient={activePatient}
+      />
     </div>
   );
 };

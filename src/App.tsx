@@ -21,6 +21,7 @@ import { SecurityCenterPage } from './pages/SecurityCenterPage';
 // New feature imports
 import { AskHealthHistoryPage } from './pages/AskHealthHistoryPage';
 import { MedicalReportScannerPage } from './pages/MedicalReportScannerPage';
+import { ClinicRecordingPage } from './pages/ClinicRecordingPage';
 import { AppointmentBookingPage } from './pages/AppointmentBookingPage';
 import { RoleGuard } from './components/RoleGuard';
 
@@ -85,6 +86,18 @@ const App: React.FC = () => {
 
               <Route path="/patients/:id" element={<PatientRecordPage />} />
               <Route path="/summary" element={<AiSummaryPage />} />
+
+              <Route
+                path="/recording"
+                element={
+                  <RoleGuard
+                    allowedRoles={['doctor', 'admin']}
+                    featureName="Clinic Recording"
+                  >
+                    <ClinicRecordingPage />
+                  </RoleGuard>
+                }
+              />
 
               <Route
                 path="/consultation"

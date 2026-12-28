@@ -156,3 +156,29 @@ export async function fetchBackendSqlRules(patientId: string) {
   if (!res.ok) throw new Error(`Rules request failed (${res.status})`);
   return res.json();
 }
+
+export async function transcribeAudioBackend(
+  patientId: string,
+  language: string,
+  audioBlob: Blob,
+  filename = 'clinic-visit.webm'
+): Promise<{
+  engine: string;
+  language: string;
+  raw_audio_deleted: boolean;
+  audio_retained_files: number;
+  turns: Array<{ timestamp: string; speaker: 'Doctor' | 'Patient'; text: string; confidence: number }>;
+}> {
+  const form = new FormData();
+  form.append('patient_id', patientId);
+  form.append('language', language);
+  form.append('audio', audioBlob, filename);
+  const res = await fetch(`${API_BASE}/api/voice/transcribe`, {
+    method: 'POST',
+    body: form,
+  });
+  if (!res.ok) {
+    throw new Error(`Transcription request failed (${res.status})`);
+  }
+  return res.json();
+}

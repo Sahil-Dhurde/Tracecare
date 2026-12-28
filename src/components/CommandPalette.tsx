@@ -15,6 +15,7 @@ import {
   MessageSquareText,
   Mic,
   Pill,
+  Radio,
   ScanLine,
   Search,
   ShieldCheck,
@@ -74,6 +75,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           to: '/summary',
           icon: Sparkles,
           clinicianOnly: false,
+        },
+        {
+          label: 'Clinic Recording',
+          hint: 'Record clinic visit, review insights & send PDF',
+          to: '/recording',
+          icon: Radio,
+          clinicianOnly: true,
         },
         {
           label: 'Consultation Memory',
