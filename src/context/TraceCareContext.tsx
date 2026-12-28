@@ -6,6 +6,7 @@ import {
   SEED_CONFLICTS,
   SEED_CONSENTS,
   SEED_DELIVERY_LOGS,
+  SEED_DOCTORS,
   SEED_PATIENTS,
   SEED_REMINDERS,
   SEED_SOAP_NOTES,
@@ -18,6 +19,8 @@ import {
   AdherenceDose,
   Allergy,
   Appointment,
+  AppointmentReport,
+  AppointmentUrgency,
   AuditLogEntry,
   AuthCredential,
   AuthResult,
@@ -26,11 +29,16 @@ import {
   ClinicVisitInsightReport,
   ConsentState,
   DeliveryLog,
+  DoctorCategory,
+  DoctorProfile,
+  DoseTimeOfDay,
   FollowUpReminder,
   LanguageCode,
   LoginHistoryEntry,
+  MealTiming,
   Medication,
   MedicationConflict,
+  MedicationDoseSlot,
   PatientRecord,
   ScannedMedicalReport,
   ScannedReportReviewStatus,
@@ -112,6 +120,7 @@ interface PersistedState {
   activePatientId: string;
   language: LanguageCode;
   users: UserProfile[];
+  doctors: DoctorProfile[];
   patients: PatientRecord[];
   documents: SourceDocument[];
   appointments: Appointment[];
@@ -155,6 +164,7 @@ function buildInitialState(): PersistedState {
     activePatientId: 'pat-aarav',
     language: 'en',
     users: DEMO_USERS,
+    doctors: SEED_DOCTORS,
     patients: SEED_PATIENTS,
     documents: SEED_SOURCE_DOCUMENTS,
     appointments: SEED_APPOINTMENTS,
@@ -202,9 +212,26 @@ function loadState(): PersistedState {
     if (!raw) return buildInitialState();
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     const initial = buildInitialState();
+    const seedAptMap = new Map(SEED_APPOINTMENTS.map((a) => [a.id, a]));
+    const mergedAppointments = (parsed.appointments ?? initial.appointments).map((apt) => {
+      const seed = seedAptMap.get(apt.id);
+      if (!seed) return apt;
+      return {
+        ...seed,
+        ...apt,
+        doctorId: apt.doctorId ?? seed.doctorId,
+        doctorCategory: apt.doctorCategory ?? seed.doctorCategory,
+        urgency: apt.urgency ?? seed.urgency,
+        duration: apt.duration ?? seed.duration,
+        inputMethod: apt.inputMethod ?? seed.inputMethod,
+        report: apt.report ?? seed.report,
+      };
+    });
     return {
       ...initial,
       ...parsed,
+      doctors: parsed.doctors && parsed.doctors.length > 0 ? parsed.doctors : initial.doctors,
+      appointments: mergedAppointments,
     };
   } catch {
     return buildInitialState();
@@ -253,7 +280,21 @@ interface TraceCareContextValue extends PersistedState {
   submitPatientIntake: (patientId: string, intake: { chiefComplaint: string; symptoms: string; duration: string; feeling: string; method: 'Voice (Live)' | 'Voice (Simulated)' | 'Form' }) => void;
   addAllergy: (patientId: string, input: { substance: string; reaction: string; severity: Allergy['severity'] }) => void;
   removeAllergy: (patientId: string, allergyId: string) => void;
-  addMedication: (patientId: string, input: { name: string; dosage: string; frequency: string; route: string }) => void;
+  addMedication: (
+    patientId: string,
+    input: {
+      name: string;
+      dosage: string;
+      frequency: string;
+      route: string;
+      startDate?: string;
+      endDate?: string;
+      doseSlots?: MedicationDoseSlot[];
+      mealTiming?: MealTiming;
+      instructions?: string;
+      appointmentId?: string;
+    }
+  ) => void;
   updateMedicationStatus: (patientId: string, medId: string, status: Medication['status']) => void;
   uploadMockReport: (patientId: string, title: string, reportType: SourceDocument['type'], summaryText: string) => void;
   confirmAppointmentByPatient: (appointmentId: string) => void;
@@ -265,7 +306,26 @@ interface TraceCareContextValue extends PersistedState {
   addMeasurement: (patientId: string, m: { hba1c: number; fastingGlucose: number; systolicBp: number; diastolicBp: number; weightKg: number }) => void;
   toggleUserStatus: (userId: string) => void;
   addPatient: (input: { name: string; age: number; sex: 'Male' | 'Female'; bloodGroup: string; phone: string; primaryCondition: string; allergy?: string }) => string;
-  bookAppointment: (input: { patientId: string; date: string; time: string; type: string; clinician: string; room: string; reason: string }) => void;
+  bookAppointment: (input: {
+    patientId: string;
+    date: string;
+    time: string;
+    type: string;
+    clinician: string;
+    room: string;
+    reason: string;
+    doctorId?: string;
+    doctorCategory?: DoctorCategory;
+    duration?: string;
+    inputMethod?: 'Voice (Live)' | 'Voice (Simulated)' | 'Text';
+    urgency?: AppointmentUrgency;
+    report?: AppointmentReport;
+    uploadedFile?: {
+      name: string;
+      excerpt: string;
+    };
+  }) => Appointment;
+  attachAppointmentReport: (appointmentId: string, report: AppointmentReport) => void;
   authenticateCredentials: (email: string, password: string) => Promise<AuthResult>;
   completeTwoFactorLogin: (userId: string) => void;
   registerAccount: (input: { name: string; email: string; password: string; role: UserRole }) => Promise<{ ok: boolean; error?: string }>;
@@ -1624,32 +1684,154 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     clinician: string;
     room: string;
     reason: string;
-  }) => {
+    doctorId?: string;
+    doctorCategory?: DoctorCategory;
+    duration?: string;
+    inputMethod?: 'Voice (Live)' | 'Voice (Simulated)' | 'Text';
+    urgency?: AppointmentUrgency;
+    report?: AppointmentReport;
+    uploadedFile?: {
+      name: string;
+      excerpt: string;
+    };
+  }): Appointment => {
+    const aptId = `apt-${Date.now()}`;
+    const docId = input.uploadedFile ? `doc-prev-${Date.now()}` : undefined;
+    const matchedDoc = state.doctors.find(
+      (d) => d.id === input.doctorId || d.name === input.clinician
+    );
+    const patientRef = state.patients.find((p) => p.id === input.patientId) ?? state.patients[0];
+    const resolvedReport: AppointmentReport | undefined = input.report
+      ? {
+          ...input.report,
+          uploadedDocumentId: docId ?? input.report.uploadedDocumentId,
+        }
+      : undefined;
+
+    const newApt: Appointment = {
+      id: aptId,
+      patientId: patientRef.id,
+      patientName: patientRef.name,
+      patientMrn: patientRef.mrn,
+      date: input.date,
+      time: input.time,
+      type: input.type,
+      clinician: input.clinician,
+      doctorId: input.doctorId ?? matchedDoc?.id,
+      doctorCategory: input.doctorCategory ?? matchedDoc?.category,
+      room: input.room,
+      status: 'Scheduled',
+      reason: input.reason || input.type,
+      duration: input.duration,
+      inputMethod: input.inputMethod,
+      urgency: input.urgency ?? resolvedReport?.treatmentNeeded,
+      uploadedDocumentId: docId,
+      report: resolvedReport,
+    };
+
     setState((prev) => {
       const patient = prev.patients.find((p) => p.id === input.patientId) ?? prev.patients[0];
-      const newApt: Appointment = {
-        id: `apt-${Date.now()}`,
-        patientId: patient.id,
-        patientName: patient.name,
-        patientMrn: patient.mrn,
-        date: input.date,
-        time: input.time,
-        type: input.type,
-        clinician: input.clinician,
-        room: input.room,
-        status: 'Scheduled',
-        reason: input.reason || input.type,
-      };
+      const nextDocuments = [...prev.documents];
+      if (input.uploadedFile && docId) {
+        nextDocuments.unshift({
+          id: docId,
+          patientId: patient.id,
+          title: `Previous Appointment Details — ${input.uploadedFile.name}`,
+          type: 'Uploaded Report',
+          date: input.date,
+          author: patient.name,
+          facility: 'Patient Pre-Visit Upload',
+          pages: 1,
+          verified: false,
+          fullText: [
+            {
+              pageOrTime: 'p.1',
+              heading: `Uploaded for ${input.clinician} (${newApt.doctorCategory ?? 'Consultation'})`,
+              content: input.uploadedFile.excerpt,
+              highlightTokens: [input.uploadedFile.name],
+            },
+          ],
+        });
+      }
+
+      const nextTimeline = [...prev.timeline];
+      if (resolvedReport) {
+        const ts = nowLabel();
+        nextTimeline.unshift({
+          id: `tl-apt-${Date.now()}`,
+          patientId: patient.id,
+          date: input.date,
+          time: input.time,
+          type: 'visit',
+          title: `Booked ${newApt.doctorCategory ?? ''} Appointment (${resolvedReport.treatmentNeeded})`,
+          summary: `${input.clinician} · Issue: ${resolvedReport.symptomDescription.slice(0, 110)} · AI Cause: ${resolvedReport.predictedCause.slice(0, 120)}`,
+          actor: patient.name,
+          sourceId: docId,
+          citationLabel: docId ? '[Uploaded Report, p.1]' : undefined,
+          highlightSnippet: input.uploadedFile?.name,
+        });
+        void ts;
+      }
+
       return {
         ...prev,
         appointments: [newApt, ...prev.appointments],
+        documents: nextDocuments,
+        timeline: nextTimeline,
         auditLogs: [
-          makeAuditEntry(prev, 'Appointment Booked', 'Scheduling', `${patient.name} on ${input.date} at ${input.time} (${input.clinician}).`, 'success', patient.id),
+          makeAuditEntry(
+            prev,
+            resolvedReport ? `Appointment Booked (${resolvedReport.treatmentNeeded})` : 'Appointment Booked',
+            'Scheduling',
+            `${patient.name} booked ${input.clinician} (${newApt.doctorCategory ?? 'General'}) on ${input.date} at ${input.time}.`,
+            resolvedReport?.treatmentNeeded === 'Urgent' ? 'warning' : 'success',
+            patient.id
+          ),
           ...prev.auditLogs,
         ],
       };
     });
-    showToast(`Appointment scheduled for ${input.date} at ${input.time}.`, 'success');
+    showToast(
+      `Appointment booked with ${input.clinician} on ${input.date} at ${input.time}.`,
+      'success'
+    );
+    return newApt;
+  };
+
+  const attachAppointmentReport = (appointmentId: string, report: AppointmentReport) => {
+    setState((prev) => {
+      const target = prev.appointments.find((a) => a.id === appointmentId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        appointments: prev.appointments.map((a) =>
+          a.id === appointmentId
+            ? {
+                ...a,
+                urgency: report.treatmentNeeded,
+                duration: report.duration || a.duration,
+                inputMethod: report.inputMethod || a.inputMethod,
+                report,
+              }
+            : a
+        ),
+        auditLogs: [
+          makeAuditEntry(
+            prev,
+            `AI Report Generated (${report.treatmentNeeded})`,
+            'Doctor Dashboard',
+            `${report.aiEngine} generated summary for ${target.patientName} (${target.date} ${target.time}).`,
+            report.treatmentNeeded === 'Urgent' ? 'warning' : 'success',
+            target.patientId
+          ),
+          ...prev.auditLogs,
+        ],
+      };
+    });
+    showToast(
+      `AI summary report saved (${report.aiEngine === 'Gemini API' ? `Gemini · ${report.aiModel ?? 'gemini-helium'}` : 'Local Fallback'}).`,
+      'success'
+    );
   };
 
   const verifyPasswordMatches = async (cred: AuthCredential, plain: string): Promise<boolean> => {
@@ -2052,56 +2234,141 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     showToast('Allergy entry removed.', 'info');
   };
 
-  const addMedication = (patientId: string, input: { name: string; dosage: string; frequency: string; route: string }) => {
+  const addMedication = (
+    patientId: string,
+    input: {
+      name: string;
+      dosage: string;
+      frequency: string;
+      route: string;
+      startDate?: string;
+      endDate?: string;
+      doseSlots?: MedicationDoseSlot[];
+      mealTiming?: MealTiming;
+      instructions?: string;
+      appointmentId?: string;
+    }
+  ) => {
     const ts = formatCurrentTimestamp();
+    const todayIso = ts.split(' ')[0];
+    const startDate = input.startDate || todayIso;
+    const endDate = input.endDate || undefined;
+    const slots: MedicationDoseSlot[] =
+      input.doseSlots && input.doseSlots.length > 0
+        ? input.doseSlots
+        : [{ timeOfDay: 'Morning' as DoseTimeOfDay, exactTime: '08:00 AM' }];
+    const computedFreq =
+      input.frequency.trim() ||
+      `${slots.length}× daily (${slots.map((s) => `${s.timeOfDay} ${s.exactTime}`).join(', ')})`;
+
     setState((prev) => {
-      const targetDoc = prev.documents.find((d) => d.patientId === patientId && d.type === 'Prescription') ?? prev.documents.find((d) => d.patientId === patientId);
+      const targetDoc =
+        prev.documents.find((d) => d.patientId === patientId && d.type === 'Prescription') ??
+        prev.documents.find((d) => d.patientId === patientId);
+      const prescriber =
+        prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ?? 'Dr. Ananya Deshmukh';
+      const medId = `med-${Date.now()}`;
       const newMed: Medication = {
-        id: `med-${Date.now()}`,
+        id: medId,
         name: input.name.trim(),
         dosage: input.dosage.trim(),
-        frequency: input.frequency.trim(),
+        frequency: computedFreq,
         route: input.route || 'Oral',
         status: 'Active',
-        startedDate: ts.split(' ')[0],
-        prescriber: prev.users.find((u) => u.id === prev.activeSession?.userId)?.name ?? 'Dr. Ananya Deshmukh',
+        startedDate: startDate,
+        endDate,
+        prescriber,
         sourceId: targetDoc?.id ?? '',
         citationLabel: '[Prescription Order]',
         highlightSnippet: input.name.trim(),
+        doseSlots: slots,
+        dosesPerDay: slots.length,
+        mealTiming: input.mealTiming,
+        instructions: input.instructions?.trim() || undefined,
+        appointmentId: input.appointmentId,
       };
+
+      const totalDays =
+        endDate && startDate
+          ? Math.max(
+              1,
+              Math.round(
+                (new Date(endDate).getTime() - new Date(startDate).getTime()) / 86_400_000
+              ) + 1
+            )
+          : 30;
+      const estimatedPills = Math.max(10, totalDays * slots.length);
+
+      const newDoseEntries: AdherenceDose[] = slots.map((slot, idx) => ({
+        id: `adh-${Date.now()}-${idx}`,
+        medicationId: medId,
+        label: `${newMed.name} ${newMed.dosage}`,
+        schedule: `${slot.timeOfDay} · ${slot.exactTime}`,
+        timeOfDay: slot.timeOfDay,
+        exactTime: slot.exactTime,
+        mealTiming: input.mealTiming ?? 'After Meal',
+        startDate,
+        endDate,
+        prescribedBy: prescriber,
+        taken: false,
+        status: 'Pending',
+        pillsRemaining: estimatedPills,
+        refillThreshold: Math.max(4, slots.length * 3),
+        dosesPerDay: slots.length,
+        dosageNote:
+          input.instructions?.trim() ||
+          `${newMed.route} · Prescribed ${startDate}${endDate ? ` to ${endDate}` : ''}`,
+      }));
+
       const patients = prev.patients.map((p) =>
         p.id === patientId
           ? {
               ...p,
               medications: [newMed, ...p.medications],
-              adherenceChecklist: [
-                ...p.adherenceChecklist,
-                { id: `adh-${Date.now()}`, label: `${newMed.name} ${newMed.dosage}`, schedule: newMed.frequency, taken: false },
-              ],
+              adherenceChecklist: [...newDoseEntries, ...p.adherenceChecklist],
             }
           : p
       );
+
       const evt: TimelineEvent = {
         id: `tl-med-${Date.now()}`,
         patientId,
-        date: ts.split(' ')[0],
-        time: ts.split(' ').slice(1).join(' '),
+        date: startDate,
+        time: slots.map((s) => s.exactTime).join(', '),
         type: 'prescription',
-        title: `Medication Added: ${newMed.name} ${newMed.dosage}`,
-        summary: `${newMed.frequency} (${newMed.route}) prescribed by ${newMed.prescriber}.`,
-        actor: newMed.prescriber,
+        title: `Prescribed: ${newMed.name} ${newMed.dosage} (${slots.length}×/day)`,
+        summary: `${slots.map((s) => `${s.timeOfDay} ${s.exactTime}`).join(' · ')}${
+          input.mealTiming ? ` · ${input.mealTiming}` : ''
+        }${endDate ? ` · Until ${endDate}` : ''}${
+          input.instructions ? ` — ${input.instructions}` : ''
+        } (by ${prescriber}).`,
+        actor: prescriber,
       };
       return {
         ...prev,
         patients,
         timeline: [evt, ...prev.timeline],
         auditLogs: [
-          makeAuditEntry(prev, 'Medication Prescribed', 'Patient Health Record', `Added ${newMed.name} ${newMed.dosage} — ${newMed.frequency}.`, 'success', patientId),
+          makeAuditEntry(
+            prev,
+            'Medication Prescribed & Synced',
+            'Doctor Prescription',
+            `${newMed.name} ${newMed.dosage} (${slots.length} daily slot(s), ${startDate}${
+              endDate ? `–${endDate}` : ''
+            }) synced to patient tracker.`,
+            'success',
+            patientId
+          ),
           ...prev.auditLogs,
         ],
       };
     });
-    showToast(`Added ${input.name} ${input.dosage} to medications & tracker.`, 'success');
+    showToast(
+      `Prescribed ${input.name} ${input.dosage} (${slots.length} daily dose${
+        slots.length > 1 ? 's' : ''
+      }) and synced to patient tracker.`,
+      'success'
+    );
   };
 
   const updateMedicationStatus = (patientId: string, medId: string, status: Medication['status']) => {
@@ -2764,6 +3031,7 @@ export const TraceCareProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         toggleUserStatus,
         addPatient,
         bookAppointment,
+        attachAppointmentReport,
         authenticateCredentials,
         completeTwoFactorLogin,
         registerAccount,

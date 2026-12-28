@@ -55,11 +55,14 @@ export const SourceViewerModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-end bg-slate-900/40 backdrop-blur-[2px] no-print"
+      className="fixed inset-0 z-50 flex items-center justify-end bg-navy-900/40 backdrop-blur-[2px] no-print"
       onClick={closeSourceViewer}
     >
       <aside
-        className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl border-l border-slate-200"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Source evidence viewer"
+        className="flex h-full w-full max-w-2xl flex-col bg-white shadow-popover border-l border-slate-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-slate-200 bg-slate-50 px-6 py-4">
@@ -79,15 +82,15 @@ export const SourceViewerModal: React.FC = () => {
             {doc && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
                 <span className="inline-flex items-center gap-1">
-                  <UserCheck className="h-3.5 w-3.5 text-slate-400" />
+                  <UserCheck className="h-3.5 w-3.5 text-slate-500" />
                   {doc.author}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <Building2 className="h-3.5 w-3.5 text-slate-400" />
+                  <Building2 className="h-3.5 w-3.5 text-slate-500" />
                   {doc.facility}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5 text-slate-400" />
+                  <Clock className="h-3.5 w-3.5 text-slate-500" />
                   {doc.date}
                 </span>
               </div>
@@ -126,7 +129,7 @@ export const SourceViewerModal: React.FC = () => {
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <FileText className={`h-4 w-4 ${isMatchedSection ? 'text-amber-600' : 'text-slate-400'}`} />
+                      <FileText className={`h-4 w-4 ${isMatchedSection ? 'text-amber-600' : 'text-slate-500'}`} />
                       <h3 className="text-sm font-semibold text-slate-900">{section.heading}</h3>
                     </div>
                     <span

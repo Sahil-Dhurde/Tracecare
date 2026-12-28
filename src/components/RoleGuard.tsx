@@ -33,7 +33,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, featureName,
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
         <button
-          onClick={() => navigate(currentRole === 'patient' ? '/portal' : '/doctor')}
+          onClick={() => navigate(currentRole === 'patient' ? '/appointments' : '/doctor')}
           className="tc-btn-secondary text-xs"
         >
           Return to My Home
@@ -49,7 +49,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, featureName,
           Sign in with Authorized Account
         </button>
       </div>
-      <p className="text-[11px] text-slate-400">
+      <p className="text-xs text-slate-500">
         For security, privilege escalation is blocked while Strict RBAC is enabled.
       </p>
     </div>

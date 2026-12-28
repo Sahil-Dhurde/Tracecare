@@ -388,7 +388,7 @@ export const MedicalReportScannerPage: React.FC = () => {
                 <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5">PDF</span>
                 <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5">JPG</span>
                 <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5">PNG</span>
-                <span className="text-slate-400 font-medium normal-case">· max 15 MB</span>
+                <span className="text-slate-500 font-medium normal-case">· max 15 MB</span>
               </div>
             </div>
 
@@ -500,7 +500,7 @@ export const MedicalReportScannerPage: React.FC = () => {
           {/* Selected Report Results or Empty State */}
           {!selectedReport ? (
             <div className="tc-card p-10 text-center space-y-3">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
                 <FileText className="h-6 w-6" />
               </div>
               <h3 className="text-base font-bold text-slate-900">No Report Selected Yet</h3>
@@ -708,7 +708,7 @@ export const MedicalReportScannerPage: React.FC = () => {
                               </td>
                               <td className="px-3 py-3 align-top whitespace-nowrap text-slate-700 font-medium">
                                 {item.referenceRange ?? (
-                                  <span className="italic text-slate-400">Not listed in report</span>
+                                  <span className="italic text-slate-500">Not listed in report</span>
                                 )}
                               </td>
                               <td className="px-3 py-3 align-top whitespace-nowrap">
@@ -725,7 +725,7 @@ export const MedicalReportScannerPage: React.FC = () => {
                                     <span>{item.simpleExplanation}</span>
                                   </span>
                                 ) : (
-                                  <span className="italic text-slate-400">
+                                  <span className="italic text-slate-500">
                                     Ask your doctor to explain this specific test in plain language.
                                   </span>
                                 )}
@@ -922,7 +922,7 @@ export const MedicalReportScannerPage: React.FC = () => {
                             e.stopPropagation();
                             deleteScannedReport(rep.id);
                           }}
-                          className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors shrink-0"
+                          className="rounded-lg p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors shrink-0"
                           title="Remove from history"
                           aria-label={`Delete ${rep.fileName}`}
                         >
@@ -943,7 +943,7 @@ export const MedicalReportScannerPage: React.FC = () => {
                           </span>
                         )}
                         {rep.isSampleDemo && (
-                          <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white">
+                          <span className="rounded-full bg-navy-900 px-2 py-0.5 text-[10px] font-bold text-white">
                             Sample
                           </span>
                         )}

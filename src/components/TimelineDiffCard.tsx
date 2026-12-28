@@ -125,7 +125,7 @@ export const TimelineDiffCard: React.FC<TimelineDiffCardProps> = ({
                 lift={6}
                 className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 space-y-1 shadow-[0_6px_16px_-8px_rgba(35,45,114,0.18)]"
               >
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   {d.label}
                 </p>
                 <div className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -185,7 +185,7 @@ export const TimelineDiffCard: React.FC<TimelineDiffCardProps> = ({
                   key={m.id}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600"
                 >
-                  <Pill className="h-3 w-3 text-slate-400" />
+                  <Pill className="h-3 w-3 text-slate-500" />
                   {m.name}
                 </span>
               ))}

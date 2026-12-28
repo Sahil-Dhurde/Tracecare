@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -31,6 +31,15 @@ export const OcrScannerModal: React.FC<OcrScannerModalProps> = ({ open, onClose 
   const [processing, setProcessing] = useState(false);
   const [ocrResult, setOcrResult] = useState<OcrResult | null>(null);
   const [editedTextById, setEditedTextById] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -107,7 +116,7 @@ export const OcrScannerModal: React.FC<OcrScannerModalProps> = ({ open, onClose 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-6 backdrop-blur-[3px] overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-3 sm:p-6 backdrop-blur-[3px] overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -129,8 +138,9 @@ export const OcrScannerModal: React.FC<OcrScannerModalProps> = ({ open, onClose 
           </div>
           <button
             type="button"
+            aria-label="Close OCR scanner"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-white/75 hover:bg-white/15 hover:text-white"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/80 hover:bg-white/15 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -271,7 +281,7 @@ export const OcrScannerModal: React.FC<OcrScannerModalProps> = ({ open, onClose 
                     Detected Medications ({ocrResult.extractedMeds.length})
                   </p>
                   {ocrResult.extractedMeds.length === 0 ? (
-                    <p className="text-xs text-slate-400">None detected yet</p>
+                    <p className="text-xs text-slate-500">None detected yet</p>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {ocrResult.extractedMeds.map((m, i) => (
@@ -285,7 +295,7 @@ export const OcrScannerModal: React.FC<OcrScannerModalProps> = ({ open, onClose 
                     Detected Lab Values ({ocrResult.extractedLabs.length})
                   </p>
                   {ocrResult.extractedLabs.length === 0 ? (
-                    <p className="text-xs text-slate-400">None detected yet</p>
+                    <p className="text-xs text-slate-500">None detected yet</p>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {ocrResult.extractedLabs.map((lab, i) => (

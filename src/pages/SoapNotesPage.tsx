@@ -184,7 +184,7 @@ export const SoapNotesPage: React.FC = () => {
           </button>
           <button
             onClick={handleApprove}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-[0_3px_0_#135B49,0_10px_20px_-6px_rgba(24,143,113,0.45)] transition-all hover:-translate-y-0.5 hover:from-emerald-400 hover:to-emerald-600 active:translate-y-0.5"
+            className="tc-btn-success"
           >
             <CheckCircle2 className="h-4 w-4" />
             Approve &amp; Sign
@@ -248,7 +248,7 @@ export const SoapNotesPage: React.FC = () => {
         {sections.map((sec) => (
           <div key={sec.key} className="tc-card p-5 space-y-2.5">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-sm font-extrabold text-teal-400">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-navy-900 text-sm font-extrabold text-teal-400">
                 {sec.letter}
               </span>
               <div>
@@ -301,8 +301,8 @@ export const SoapNotesPage: React.FC = () => {
 
       {/* Rejection Modal */}
       {rejectOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={() => setRejectOpen(false)}>
-          <form onSubmit={handleReject} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/50 p-4" onClick={() => setRejectOpen(false)}>
+          <form onSubmit={handleReject} role="dialog" aria-modal="true" aria-label="Reject SOAP Draft" className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-popover space-y-4" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-slate-900">Reject SOAP Draft</h3>
             <p className="text-xs text-slate-600">Provide a reason for rejecting this draft. This action will be recorded in the Admin Audit Log.</p>
             <textarea

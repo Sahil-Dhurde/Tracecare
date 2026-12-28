@@ -827,7 +827,7 @@ export const PatientPortalPage: React.FC = () => {
                     onClick={handleToggleVoiceCapture}
                     className={`flex h-12 w-12 items-center justify-center rounded-2xl text-white transition-all tc-icon-3d ${
                       voiceActive
-                        ? 'bg-rose-500 animate-pulse shadow-[0_0_24px_rgba(196,83,91,0.65)]'
+                        ? 'bg-rose-600 animate-pulse shadow-[0_0_24px_rgba(196,83,91,0.65)]'
                         : 'bg-teal-500 hover:bg-teal-400'
                     }`}
                     title={voiceActive ? 'Stop listening' : 'Start live voice dictation'}
@@ -1087,7 +1087,7 @@ export const PatientPortalPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900">{t.memoriesTitle}</h2>
             <div className="relative w-full sm:w-80">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
               <input
                 value={memoryQuery}
                 onChange={(e) => setMemoryQuery(e.target.value)}
@@ -1256,12 +1256,12 @@ export const PatientPortalPage: React.FC = () => {
               <div className="flex items-center gap-5">
                 <div className="relative h-28 w-28 shrink-0">
                   <svg className="h-28 w-28 -rotate-90" viewBox="0 0 112 112">
-                    <circle cx="56" cy="56" r={ringR} stroke="#EEF0F8" strokeWidth="10" fill="none" />
+                    <circle cx="56" cy="56" r={ringR} stroke="#EBF1F0" strokeWidth="10" fill="none" />
                     <circle
                       cx="56"
                       cy="56"
                       r={ringR}
-                      stroke={adherencePct >= 75 ? '#188F71' : adherencePct >= 40 ? '#4457D4' : '#D98422'}
+                      stroke={adherencePct >= 75 ? '#16794C' : adherencePct >= 40 ? '#0F6D64' : '#B8710B'}
                       strokeWidth="10"
                       strokeLinecap="round"
                       fill="none"
@@ -1336,11 +1336,11 @@ export const PatientPortalPage: React.FC = () => {
               <div className="h-32 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={activePatient.adherenceSeries} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E0E4F1" vertical={false} />
-                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#606891' }} axisLine={false} tickLine={false} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#606891' }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#C5CBE0', fontSize: 12 }} />
-                    <Bar dataKey="percent" name="Adherence %" fill="#4457D4" radius={[6, 6, 0, 0]} maxBarSize={26} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DCE4E2" vertical={false} />
+                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#4D6366' }} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#4D6366' }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#C0CECB', fontSize: 12 }} />
+                    <Bar dataKey="percent" name="Adherence %" fill="#0F6D64" radius={[6, 6, 0, 0]} maxBarSize={26} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -1377,8 +1377,8 @@ export const PatientPortalPage: React.FC = () => {
             <form onSubmit={handleAddDoseSubmit} className="tc-card p-5 border-teal-200 bg-teal-50/40 space-y-3 tc-fade-up">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-slate-900">Add Medicine to Daily Schedule</h3>
-                <button type="button" onClick={() => setShowAddDose(false)} className="rounded-lg p-1 hover:bg-white">
-                  <X className="h-4 w-4 text-slate-500" />
+                <button type="button" aria-label="Close add medicine form" onClick={() => setShowAddDose(false)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white">
+                  <X className="h-4 w-4 text-slate-600" />
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
@@ -1524,7 +1524,7 @@ export const PatientPortalPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => removeAdherenceDose(activePatient.id, item.id)}
-                                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
                                 title="Remove dose"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />

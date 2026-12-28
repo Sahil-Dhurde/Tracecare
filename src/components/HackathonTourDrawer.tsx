@@ -167,7 +167,7 @@ export const HackathonTourDrawer: React.FC<HackathonTourDrawerProps> = ({ open, 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[2px] no-print"
+      className="fixed inset-0 z-50 flex justify-end bg-navy-900/40 backdrop-blur-[2px] no-print"
       onClick={onClose}
     >
       <aside
@@ -269,7 +269,7 @@ export const HackathonTourDrawer: React.FC<HackathonTourDrawerProps> = ({ open, 
                   </div>
                   <button
                     onClick={() => handleJump(ch)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-700 transition-colors shrink-0"
+                    className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-teal-700 transition-colors shrink-0"
                   >
                     Open <ArrowRight className="h-3 w-3" />
                   </button>

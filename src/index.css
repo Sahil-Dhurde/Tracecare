@@ -2,377 +2,215 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --tc-canvas: #f4f7f6;
+  --tc-surface: #ffffff;
+  --tc-surface-muted: #ebf1f0;
+  --tc-border: #dce4e2;
+  --tc-border-strong: #c0cecb;
+  --tc-ink: #112224;
+  --tc-ink-muted: #4d6366;
+  --tc-rail: #0f2426;
+  --tc-accent: #0f6d64;
+  --tc-accent-hover: #0c5952;
+  --tc-urgent: #be2a44;
+  --tc-verified: #146c43;
+  --tc-warning: #854a04;
+}
+
 @layer base {
   html,
   body {
-    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    background-color: #f4f5fb;
-    color: #181d36;
+    font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--tc-canvas);
+    color: var(--tc-ink);
+    caret-color: var(--tc-accent);
+  }
+
+  /* Cross-browser thin clinical scrollbars (Firefox + Chromium/WebKit) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c0cecb transparent;
+  }
+
+  /* Accessible keyboard focus indicator across all interactive controls */
+  :focus-visible {
+    outline: 2px solid var(--tc-accent);
+    outline-offset: 2px;
+  }
+
+  /* Crisp typography defaults for numeric clinical data */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-/* Luminous Twilight Pearl ambient canvas with layered aurora gradients */
+/* Calm clinical daylight canvas — zero drifting orbs or perspective grids */
 .tc-canvas-bg {
-  position: relative;
-  background-color: #f4f5fb;
-  background-image:
-    radial-gradient(at 4% 0%, rgba(110, 129, 225, 0.18) 0px, transparent 48%),
-    radial-gradient(at 96% 2%, rgba(169, 134, 245, 0.16) 0px, transparent 44%),
-    radial-gradient(at 92% 98%, rgba(114, 213, 179, 0.16) 0px, transparent 46%),
-    radial-gradient(at 6% 96%, rgba(249, 214, 165, 0.2) 0px, transparent 44%);
+  background-color: var(--tc-canvas);
+  background-image: radial-gradient(circle at 100% 0%, rgba(15, 109, 100, 0.04) 0%, transparent 45%);
 }
 
-/* Subtle 3D perspective floor grid for spatial depth */
-.tc-depth-grid {
-  position: fixed;
-  inset: -10% -10% 0 -10%;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.38;
-  background-image:
-    linear-gradient(rgba(68, 87, 212, 0.09) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(68, 87, 212, 0.09) 1px, transparent 1px);
-  background-size: 56px 56px;
-  transform: perspective(680px) rotateX(58deg) translateY(-10%) scale(1.4);
-  transform-origin: center top;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.12) 48%, transparent 78%);
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.12) 48%, transparent 78%);
-}
-
-/* Drifting ambient aurora orbs for subtle 3D depth */
-.tc-orb {
-  position: fixed;
-  border-radius: 9999px;
-  filter: blur(72px);
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.42;
-}
-.tc-orb-a {
-  top: -120px;
-  right: 8%;
-  width: 420px;
-  height: 420px;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.34), rgba(139, 92, 246, 0.08) 70%);
-  animation: auraDrift 16s ease-in-out infinite;
-}
+/* Legacy ambient class hooks kept inert so no page breaks visually */
+.tc-depth-grid,
+.tc-orb,
+.tc-orb-a,
 .tc-orb-b {
-  bottom: -140px;
-  left: 18%;
-  width: 460px;
-  height: 460px;
-  background: radial-gradient(circle, rgba(34, 165, 126, 0.22), rgba(110, 129, 225, 0.08) 72%);
-  animation: auraDriftAlt 20s ease-in-out infinite;
+  display: none !important;
+}
+
+/* Dark scrollbars inside the Mineral Ink rail */
+.tc-rail-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #2f5b60 transparent;
+}
+.tc-rail-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.tc-rail-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.tc-rail-scroll::-webkit-scrollbar-thumb {
+  background: #2f5b60;
+  border-radius: 999px;
+}
+.tc-rail-scroll::-webkit-scrollbar-thumb:hover {
+  background: #437b81;
 }
 
 @layer components {
-  /* Elevated 3D spatial healthcare card with crisp top bevel & physical lip */
+  /* Crisp flat clinical surface card */
   .tc-card {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(250, 251, 255, 0.92) 100%);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    @apply rounded-2xl border border-slate-200/90;
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 -1px 0 rgba(197, 203, 224, 0.35) inset,
-      0 4px 0 -2px rgba(224, 228, 241, 0.65),
-      0 16px 34px -16px rgba(35, 45, 114, 0.2),
-      0 3px 10px -2px rgba(26, 33, 69, 0.06);
-    transform: translateZ(0);
-    transition:
-      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 0.25s ease;
+    background-color: #ffffff;
+    @apply rounded-xl border border-slate-200;
+    box-shadow: 0 1px 2px rgba(17, 34, 36, 0.04);
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
   }
 
   .tc-card:hover {
-    border-color: rgba(152, 168, 236, 0.58);
+    border-color: #c9d7d4;
   }
 
   .tc-card-interactive:hover {
-    transform: translate3d(0, -5px, 0) scale(1.006);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 6px 0 -2px rgba(192, 203, 245, 0.65),
-      0 26px 48px -18px rgba(54, 69, 181, 0.28),
-      0 8px 20px -6px rgba(68, 87, 212, 0.14);
-    border-color: rgba(110, 129, 225, 0.65);
+    border-color: #7cc7bd;
+    box-shadow: 0 6px 20px -10px rgba(15, 36, 38, 0.14), 0 1px 3px rgba(17, 34, 36, 0.04);
   }
 
-  /* Tactile 3D Primary Button with shimmer sheen & physical bottom edge */
+  /* Primary clinical action button — solid high-contrast teal, zero 3D lip/shimmer */
   .tc-btn-primary {
-    position: relative;
-    overflow: hidden;
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-all focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    background-image: linear-gradient(135deg, #586ce0 0%, #4457d4 52%, #6351dc 100%);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.36) inset,
-      0 4px 0 #2b378f,
-      0 12px 24px -6px rgba(68, 87, 212, 0.5);
-  }
-  .tc-btn-primary::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    transform: translateX(-110%) skewX(-18deg);
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-    pointer-events: none;
-  }
-  .tc-btn-primary:hover:not(:disabled)::after {
-    transform: translateX(115%) skewX(-18deg);
-  }
-  .tc-btn-primary:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.4) inset,
-      0 6px 0 #2b378f,
-      0 18px 30px -8px rgba(68, 87, 212, 0.58);
-  }
-  .tc-btn-primary:active:not(:disabled) {
-    transform: translateY(2px);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.2) inset,
-      0 1px 0 #2b378f,
-      0 4px 10px -4px rgba(68, 87, 212, 0.35);
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700 active:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:opacity-50 disabled:cursor-not-allowed;
+    box-shadow: 0 1px 2px rgba(15, 36, 38, 0.12);
   }
 
-  /* Tactile 3D Secondary Button */
+  /* Secondary clinical button */
   .tc-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-white border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-all hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 3px 0 #dce0f0,
-      0 7px 14px -5px rgba(26, 33, 69, 0.1);
-  }
-  .tc-btn-secondary:hover:not(:disabled) {
-    transform: translateY(-1.5px);
-    border-color: rgba(152, 168, 236, 0.8);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 4px 0 #c5cbe0,
-      0 11px 18px -6px rgba(54, 69, 181, 0.16);
-  }
-  .tc-btn-secondary:active:not(:disabled) {
-    transform: translateY(1.5px);
-    box-shadow: 0 1px 0 #e0e4f1;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 hover:border-slate-400 active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:opacity-50 disabled:cursor-not-allowed;
+    box-shadow: 0 1px 2px rgba(17, 34, 36, 0.03);
   }
 
-  /* Tactile 3D Danger Button — velvet coral berry */
+  /* Destructive clinical alert button */
   .tc-btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2;
-    background-image: linear-gradient(135deg, #d65178 0%, #ba355b 100%);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.28) inset,
-      0 4px 0 #802641,
-      0 10px 20px -6px rgba(186, 53, 91, 0.44);
-  }
-  .tc-btn-danger:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.3) inset,
-      0 6px 0 #802641,
-      0 14px 24px -6px rgba(186, 53, 91, 0.5);
-  }
-  .tc-btn-danger:active:not(:disabled) {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #802641;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-700 active:bg-rose-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:opacity-50 disabled:cursor-not-allowed;
+    box-shadow: 0 1px 2px rgba(17, 34, 36, 0.12);
   }
 
+  /* Verified / Approve button */
+  .tc-btn-success {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed;
+    box-shadow: 0 1px 2px rgba(17, 34, 36, 0.12);
+  }
+
+  /* Precision form control */
   .tc-input {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/15;
-    box-shadow: 0 2px 4px rgba(26, 33, 69, 0.04) inset;
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed;
   }
 
-  /* Glossy extruded 3D icon badge */
+  /* Flat icon container (replaces extruded 3D icon badge) */
   .tc-icon-3d {
-    background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.04) 48%, rgba(0, 0, 0, 0.14) 100%);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.46) inset,
-      0 -2.5px 0 rgba(0, 0, 0, 0.18) inset,
-      0 10px 22px -6px rgba(35, 45, 114, 0.36),
-      0 2px 4px rgba(24, 29, 54, 0.14);
-    transform: translateZ(14px);
-    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
-  }
-  .group:hover .tc-icon-3d {
-    transform: translateZ(20px) translateY(-1px) scale(1.04);
+    box-shadow: none;
+    transform: none;
   }
 
-  /* Extruded 3D avatar tile */
+  /* Flat avatar tile (replaces extruded 3D avatar) */
   .tc-avatar-3d {
-    background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.24) 0%, rgba(0, 0, 0, 0.16) 100%);
-    box-shadow:
-      0 1.5px 0 rgba(255, 255, 255, 0.35) inset,
-      0 -3px 0 rgba(0, 0, 0, 0.22) inset,
-      0 12px 24px -8px rgba(24, 29, 54, 0.42);
-    transform: translateZ(16px);
+    box-shadow: none;
+    transform: none;
   }
 
-  /* Frosted luminous glass surface */
+  /* Clean frosted panel for auth / floating cards */
   .tc-glass {
-    background: rgba(255, 255, 255, 0.82);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(224, 228, 241, 0.9);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.98) inset,
-      0 22px 50px -20px rgba(35, 45, 114, 0.2);
+    background-color: #ffffff;
+    border: 1px solid #dce4e2;
+    box-shadow: 0 12px 32px -12px rgba(15, 36, 38, 0.12), 0 2px 6px rgba(17, 34, 36, 0.04);
   }
 
-  /* Rich twilight indigo-violet 3D hero deck */
+  /* Authoritative Mineral Ink summary band */
   .tc-navy-card {
-    background: linear-gradient(135deg, #171e42 0%, #3647ba 62%, #6351dc 125%);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.26) inset,
-      0 -4px 0 rgba(16, 20, 40, 0.35) inset,
-      0 24px 52px -18px rgba(35, 45, 114, 0.52);
+    background: linear-gradient(135deg, #0f2426 0%, #163336 100%);
+    border: 1px solid #22484c;
+    box-shadow: 0 8px 24px -14px rgba(15, 36, 38, 0.35);
   }
 
-  /* Featured 3D glowing card */
+  /* Featured highlighted clinical panel */
   .tc-glow-card {
-    position: relative;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(245, 247, 253, 0.95));
-    border: 1px solid rgba(152, 168, 236, 0.5);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 4px 0 -2px rgba(192, 203, 245, 0.55),
-      0 20px 42px -18px rgba(68, 87, 212, 0.3);
+    background-color: #eff9f7;
+    border: 1px solid #aedfd8;
+    box-shadow: 0 1px 2px rgba(17, 34, 36, 0.04);
   }
 
-  /* Raised 3D active sidebar item */
+  /* Active nav item */
   .tc-nav-active-3d {
-    background: linear-gradient(180deg, #ffffff 0%, #eef1fd 100%);
-    border: 1px solid rgba(152, 168, 236, 0.65);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 1) inset,
-      0 3px 0 -1px rgba(192, 203, 245, 0.72),
-      0 10px 22px -10px rgba(68, 87, 212, 0.36);
+    background-color: #1c3f42;
+    border: 1px solid #2f5e62;
+    box-shadow: none;
   }
 
-  /* Perspective container for 3D page transitions */
+  /* Stable page wrapper */
   .tc-stage-3d {
-    perspective: 1400px;
+    scrollbar-gutter: stable;
+  }
+
+  /* Consistent scroll-locked modal surface */
+  .tc-modal-surface {
+    @apply w-full rounded-xl border border-slate-200 bg-white shadow-popover max-h-[90vh] overflow-y-auto;
   }
 }
 
-/* 3D Modal entrance */
-@keyframes modalPop3d {
+/* Gentle non-disorienting entrance */
+@keyframes fadeUp {
   from {
     opacity: 0;
-    transform: perspective(1100px) translateY(18px) rotateX(8deg) scale(0.96);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: perspective(1100px) translateY(0) rotateX(0deg) scale(1);
+    transform: translateY(0);
   }
+}
+
+.tc-fade-up {
+  animation: fadeUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .tc-modal-3d {
-  animation: modalPop3d 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-  transform-origin: center top;
+  animation: fadeUp 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Pulse ring for live reminder bell & notification badges */
+/* Pulse ring for live alert indicator */
 @keyframes pulseRing {
   0% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(68, 87, 212, 0.48);
+    box-shadow: 0 0 0 0 rgba(190, 42, 68, 0.45);
   }
   70% {
-    transform: scale(1);
-    box-shadow: 0 0 0 8px rgba(68, 87, 212, 0);
+    box-shadow: 0 0 0 6px rgba(190, 42, 68, 0);
   }
   100% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(68, 87, 212, 0);
+    box-shadow: 0 0 0 0 rgba(190, 42, 68, 0);
   }
 }
 
 .tc-pulse-ring {
   animation: pulseRing 2.2s ease-out infinite;
-}
-
-@keyframes auraDrift {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(22px, -16px, 0) scale(1.07);
-  }
-}
-
-@keyframes auraDriftAlt {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-20px, 14px, 0) scale(1.05);
-  }
-}
-
-.tc-aura {
-  animation: auraDrift 12s ease-in-out infinite;
-}
-
-/* 3D Perspective Stage Helpers */
-.perspective-1200 {
-  perspective: 1200px;
-}
-
-.preserve-3d {
-  transform-style: preserve-3d;
-}
-
-.tc-iso-stack {
-  transform: rotateY(-12deg) rotateX(6deg);
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.tc-iso-stack:hover {
-  transform: rotateY(-4deg) rotateX(2deg) translateY(-4px);
-}
-
-/* Floating ambient 3D keyframes */
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translateZ(34px) translateY(0px);
-  }
-  50% {
-    transform: translateZ(34px) translateY(-8px);
-  }
-}
-
-@keyframes floatAlt {
-  0%, 100% {
-    transform: translateZ(56px) translateY(0px);
-  }
-  50% {
-    transform: translateZ(56px) translateY(7px);
-  }
-}
-
-.tc-float-slow {
-  animation: floatSlow 5.5s ease-in-out infinite;
-}
-
-.tc-float-alt {
-  animation: floatAlt 6.5s ease-in-out infinite;
-}
-
-/* 3D page entry animation */
-@keyframes fadeUp {
-  from {
-    opacity: 0;
-    transform: perspective(1200px) translateY(12px) rotateX(2deg);
-  }
-  to {
-    opacity: 1;
-    transform: perspective(1200px) translateY(0) rotateX(0deg);
-  }
-}
-
-.tc-fade-up {
-  animation: fadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Waveform animation for consultation recorder */
@@ -390,22 +228,21 @@
   animation: wavePulse 0.95s ease-in-out infinite;
 }
 
-/* Respect accessibility motion preferences */
+/* Full reduced-motion compliance */
 @media (prefers-reduced-motion: reduce) {
-  .tc-orb-a,
-  .tc-orb-b,
-  .tc-aura,
-  .tc-float-slow,
-  .tc-float-alt,
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   .tc-pulse-ring,
   .tc-fade-up,
-  .tc-modal-3d {
+  .tc-modal-3d,
+  .waveform-bar {
     animation: none !important;
-  }
-  .tc-card:hover,
-  .tc-card-interactive:hover,
-  .tc-iso-stack {
-    transform: none !important;
   }
 }
 
@@ -458,7 +295,7 @@
   }
 }
 
-/* Subtle custom scrollbars */
+/* Clean custom WebKit scrollbars (light canvas) */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -467,9 +304,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #c5cbe0;
+  background: #c0cecb;
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #8f97b8;
+  background: #8ca39f;
 }
